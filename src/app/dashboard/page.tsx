@@ -1,6 +1,8 @@
 import { Suspense } from 'react'
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
+import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
 async function createForm(formData: FormData) {
@@ -22,6 +24,7 @@ async function signOut() {
 }
 
 async function DashboardContent() {
+  await connection()
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login') // authentication gate
@@ -45,7 +48,10 @@ async function DashboardContent() {
       <ul className="flex flex-col gap-3">
         {(forms ?? []).map((f) => (
           <li key={f.id} className="rounded border p-3">
-            <div className="font-medium">{f.name}</div>
+            <div className="flex items-center justify-between">
+              <div className="font-medium">{f.name}</div>
+              <Link href={`/dashboard/forms/${f.id}`} className="text-sm underline">View submissions</Link>
+            </div>
             <code className="text-xs break-all">{base}/f/{f.id}</code>
           </li>
         ))}
