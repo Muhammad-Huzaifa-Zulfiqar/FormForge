@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   rpc: { data: true as boolean | null, error: null as null | { code: string; message: string } },
   spam: [] as Record<string, unknown>[],
   saved: [] as Record<string, unknown>[],
+  bucket: new Map<string, string>(),
+  failUploadAt: -1,
 }))
 
 // Stands in for the database, so these tests need no Supabase project.
@@ -19,6 +21,16 @@ vi.mock('@/lib/supabase/admin', () => ({
             insert: async (row: Record<string, unknown>) => { state.spam.push(row); return {} },
             select: () => ({ eq: () => ({ eq: () => ({ gte: async () => ({ count: state.recent }) }) }) }),
           },
+    storage: {
+      from: () => ({
+        upload: async (path: string, _bytes: Uint8Array, opts: { contentType: string }) => {
+          if (path.endsWith(`/${state.failUploadAt}`)) return { error: { message: 'down' } }
+          state.bucket.set(path, opts.contentType)
+          return { error: null }
+        },
+        remove: async (paths: string[]) => { paths.forEach((p) => state.bucket.delete(p)); return { error: null } },
+      }),
+    },
     rpc: async (_name: string, args: Record<string, unknown>) => { state.saved.push(args); return state.rpc },
   }),
 }))
@@ -41,6 +53,8 @@ beforeEach(() => {
   state.rpc = { data: true, error: null }
   state.spam = []
   state.saved = []
+  state.bucket.clear()
+  state.failUploadAt = -1
 })
 
 describe('POST /f/{id}', () => {
@@ -85,5 +99,58 @@ describe('POST /f/{id}', () => {
     const json = { 'content-type': 'application/json' }
     for (const body of ['[1]', 'null', '"text"', '{broken']) expect((await send(body, json)).status).toBe(400)
     expect((await send('{"a":1}', json)).status).toBe(200)
+  })
+})
+
+const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])
+const sendFiles = (files: [string, Uint8Array<ArrayBuffer>, string][], fields: Record<string, string> = {}) => {
+  const body = new FormData()
+  for (const [k, v] of Object.entries(fields)) body.set(k, v)
+  for (const [field, bytes, name] of files) body.append(field, new File([bytes], name, { type: 'text/html' }))
+  return POST(new NextRequest('https://formforge.test/f/form-1', { method: 'POST', body }), {
+    params: Promise.resolve({ id: 'form-1' }),
+  })
+}
+
+describe('POST /f/{id} with files', () => {
+  it('stores the files and records them with the message', async () => {
+    const res = await sendFiles([['cv', PDF, 'my cv é.pdf'], ['cv', PDF, 'two.pdf']], { name: 'Ada' })
+    expect(res.status).toBe(200)
+    const { p_data, p_submission_id, p_files } = state.saved[0]
+    expect(p_data).toEqual({ name: 'Ada' })
+    expect(p_files).toEqual([
+      { storage_path: `form-1/${p_submission_id}/0`, size_bytes: 5, field: 'cv', filename: 'my cv é.pdf', mime: 'application/pdf' },
+      { storage_path: `form-1/${p_submission_id}/1`, size_bytes: 5, field: 'cv', filename: 'two.pdf', mime: 'application/pdf' },
+    ])
+    expect([...state.bucket.values()]).toEqual(['application/pdf', 'application/pdf'])
+  })
+  it('ignores a file input that was left empty', async () => {
+    expect((await sendFiles([['cv', new Uint8Array(), '']], { a: '1' })).status).toBe(200)
+    expect(state.saved[0].p_files).toEqual([])
+  })
+  it('refuses bad files without saving anything', async () => {
+    expect((await sendFiles([['cv', PDF, 'page.html']])).status).toBe(400)
+    expect((await sendFiles([['cv', PDF, 'photo.png']])).status).toBe(400)
+    expect((await sendFiles(Array.from({ length: 6 }, (_, i) => ['f', PDF, `${i}.pdf`]))).status).toBe(413)
+    expect([state.saved.length, state.bucket.size]).toEqual([0, 0])
+  })
+  it('does not keep files from spam', async () => {
+    expect((await sendFiles([['cv', PDF, 'a.pdf']], { _gotcha: 'bot' })).status).toBe(200)
+    expect([state.spam.length, state.bucket.size]).toEqual([1, 0])
+  })
+  it('removes the files when the message is not saved', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const one: [string, Uint8Array<ArrayBuffer>, string][] = [['cv', PDF, 'a.pdf']]
+    state.rpc = { data: false, error: null }
+    expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([402, 0])
+    state.rpc = { data: null, error: { code: 'FF507', message: 'full' } }
+    expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([507, 0])
+    state.rpc = { data: null, error: { code: '', message: 'connection lost' } }
+    expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([500, 1])
+    state.bucket.clear()
+    state.failUploadAt = 1
+    expect((await sendFiles([...one, ...one])).status).toBe(500)
+    expect(state.bucket.size).toBe(0)
+    log.mockRestore()
   })
 })

@@ -1,5 +1,7 @@
+import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { UPLOAD_BUCKET, readUploads, type Upload } from '@/lib/files'
 import { hostnameOf, safeRedirect } from '@/lib/redirect'
 import { HONEYPOT_FIELD, isHoneypotTripped, hashIp, verifyRecaptcha } from '@/lib/spam'
 
@@ -10,6 +12,31 @@ const CORS = {
 }
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: CORS })
+
+type Db = ReturnType<typeof createAdminClient>
+type StoredFile = { storage_path: string; size_bytes: number; field: string; filename: string; mime: string }
+
+async function discard(db: Db, files: StoredFile[]) {
+  if (!files.length) return
+  const { error } = await db.storage.from(UPLOAD_BUCKET).remove(files.map((f) => f.storage_path))
+  if (error) console.error('Could not remove unused uploads:', error.message)
+}
+
+// Returns null when any file could not be stored; the others are then removed.
+async function store(db: Db, folder: string, uploads: Upload[]): Promise<StoredFile[] | null> {
+  const files: StoredFile[] = []
+  for (const [i, { bytes, field, filename, mime }] of uploads.entries()) {
+    const storage_path = `${folder}/${i}`
+    const { error } = await db.storage.from(UPLOAD_BUCKET).upload(storage_path, bytes, { contentType: mime })
+    if (error) {
+      console.error('Upload failed:', error.message)
+      await discard(db, files)
+      return null
+    }
+    files.push({ storage_path, size_bytes: bytes.length, field, filename, mime })
+  }
+  return files
+}
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS })
@@ -38,6 +65,7 @@ export async function POST(
 
   // 3. Parse body (HTML form-encoded or JSON)
   let body: Record<string, unknown> = {}
+  let attached: [string, File][] = []
   try {
     if ((req.headers.get('content-type') ?? '').includes('application/json')) {
       body = await req.json()
@@ -45,6 +73,7 @@ export async function POST(
     } else {
       const fd = await req.formData()
       body = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'))
+      attached = [...fd.entries()].filter((e): e is [string, File] => typeof e[1] !== 'string')
     }
   } catch {
     return json({ error: 'Invalid body' }, 400)
@@ -77,13 +106,26 @@ export async function POST(
     return json({ error: 'reCAPTCHA failed' }, 400)
   }
 
-  // 7 + 8. Check the monthly quota and save, as one step in the database, so
-  // parallel submissions cannot all slip past the limit (sql/launch-safety.sql)
+  // 7. Check attached files and store them. Spam never gets this far.
+  const read = await readUploads(attached)
+  if ('error' in read) return json({ error: read.error }, read.status)
+  const submissionId = randomUUID()
+  const files = await store(db, `${id}/${submissionId}`, read.uploads)
+  if (!files) return json({ error: 'Could not save the files' }, 500)
+
+  // 8. Check the monthly quota and save, as one step in the database, so
+  // parallel submissions cannot all slip past the limit (sql/file-uploads.sql)
   const { data: saved, error } = await db.rpc('save_submission', {
     p_form_id: id,
     p_data: data,
     p_ip_hash: ipHash,
+    p_submission_id: submissionId,
+    p_files: files,
   })
+  // Remove the files only when the database said no. With a lost connection (no
+  // error code) the message may have been saved, and it would lose its files.
+  if (error ? error.code : !saved) await discard(db, files)
+  if (error?.code === 'FF507') return json({ error: 'This form has no file storage left' }, 507)
   if (error) {
     console.error('save_submission failed:', error.code, error.message)
     return json({ error: 'Could not save submission' }, 500)
