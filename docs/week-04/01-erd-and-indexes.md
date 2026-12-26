@@ -26,6 +26,9 @@ erDiagram
     FORMS      ||--o{ WEBHOOKS : "notifies through"
     SUBMISSIONS ||--o{ FILES : "attaches"
     WEBHOOKS   ||--o{ WEBHOOK_LOGS : "records"
+    WEBHOOKS   ||--o{ WEBHOOK_DELIVERIES : "queues"
+    SUBMISSIONS ||--o{ WEBHOOK_DELIVERIES : "is sent by"
+    WEBHOOK_DELIVERIES ||--o{ WEBHOOK_LOGS : "is tried in"
 
     AUTH_USERS {
         uuid id PK "managed by Supabase Auth"
@@ -68,6 +71,20 @@ erDiagram
         uuid form_id FK
         text target_url
         boolean active
+        text secret "added by sql/webhooks.sql"
+        timestamptz created_at
+    }
+
+    WEBHOOK_DELIVERIES {
+        uuid id PK "table added by sql/webhooks.sql"
+        uuid webhook_id FK
+        uuid submission_id FK
+        text status "pending, running, done, failed"
+        int attempts
+        timestamptz run_at
+        timestamptz locked_at
+        text last_error
+        timestamptz created_at
     }
 
     WEBHOOK_LOGS {
@@ -75,6 +92,9 @@ erDiagram
         uuid webhook_id FK
         int status_code
         timestamptz sent_at
+        uuid delivery_id FK
+        int attempt
+        text error
     }
 
     SUBSCRIPTIONS {

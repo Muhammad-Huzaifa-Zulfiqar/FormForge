@@ -41,8 +41,8 @@ The spec now carries 12 operations: **4 implemented, 8 planned**, each tagged wi
 | `DELETE /api/forms/{id}` | ✅ | — | Planned — Week 9 |
 | `GET /api/forms/{id}/submissions` | ✅ | — | Planned — Week 6 (dashboard reads Supabase directly today) |
 | `GET /api/forms/{id}/export.csv` | ✅ | — | Planned — Week 8 |
-| `POST /api/forms/{id}/webhooks` | ✅ | — | Planned — Week 8 |
-| `DELETE /api/webhooks/{id}` | ✅ | — | Planned — Week 8 |
+| `POST /api/forms/{id}/webhooks` | ✅ | `src/app/api/forms/[id]/webhooks/route.ts` | **Implemented** (Week 8 work) |
+| `DELETE /api/webhooks/{id}` | ✅ | `src/app/api/webhooks/[id]/route.ts` | **Implemented** (Week 8 work) |
 | `POST /api/billing/checkout` | ✅ | — | Planned — Week 8 |
 | `POST /api/billing/stripe-webhook` | ✅ | — | Planned — Week 8 |
 

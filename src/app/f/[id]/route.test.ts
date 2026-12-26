@@ -9,6 +9,13 @@ const state = vi.hoisted(() => ({
   saved: [] as Record<string, unknown>[],
   bucket: new Map<string, string>(),
   failUploadAt: -1,
+  after: [] as (() => unknown)[],
+}))
+
+// Collects work meant for after the response instead of running it.
+vi.mock('next/server', async (original) => ({
+  ...(await original<typeof import('next/server')>()),
+  after: (task: () => unknown) => { state.after.push(task) },
 }))
 
 // Stands in for the database, so these tests need no Supabase project.
@@ -55,6 +62,7 @@ beforeEach(() => {
   state.saved = []
   state.bucket.clear()
   state.failUploadAt = -1
+  state.after = []
 })
 
 describe('POST /f/{id}', () => {
@@ -62,6 +70,7 @@ describe('POST /f/{id}', () => {
     const res = await send('email=a%40b.example&_gotcha=&_redirect=x')
     expect(res.status).toBe(200)
     expect(state.saved[0]).toMatchObject({ p_form_id: 'form-1', p_data: { email: 'a@b.example' } })
+    expect(state.after).toHaveLength(1) // webhooks go out after the answer
   })
   it('redirects to the sending site only', async () => {
     const origin = { origin: 'https://a.example' }
@@ -80,6 +89,7 @@ describe('POST /f/{id}', () => {
     expect((await send('x=1&_gotcha=bot')).status).toBe(200)
     expect(state.spam[0]).toMatchObject({ is_spam: true, data: { x: '1' } })
     expect(state.saved).toHaveLength(0)
+    expect(state.after).toHaveLength(0)
   })
   it('reports unknown forms, rate limit, quota and database errors', async () => {
     state.recent = 5
