@@ -113,7 +113,7 @@ Stripped from the stored payload before insert:
 | Field | Effect |
 |---|---|
 | `_gotcha` | Honeypot. Non-empty ⇒ stored as spam, `200 { ok: true }` returned anyway |
-| `_redirect` | On success, respond `303` to this URL. Must match `^https?://` |
+| `_redirect` | On success, respond `303` to this URL. Must be on `allowed_domain` or, when that is not set, on the submitting site; otherwise ignored |
 | `g-recaptcha-response` | Verified against Google when `recaptcha_on` is true |
 
 ### 4.2 Processing order
