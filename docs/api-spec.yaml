@@ -43,9 +43,11 @@ paths:
         client can send any Origin header it likes.
 
 
-        Note: multipart bodies are accepted, but non-string parts are dropped.
-        File uploads are not stored yet, so the `files` table is unused until
-        Week 8.
+        Files: send them as `multipart/form-data`. Up to 5 files and 4 MB in
+        total per submission; pdf, png, jpg, gif, webp, docx, xlsx, zip, txt and
+        csv, checked by content as well as name (400 otherwise). Each account can
+        store 50 MB. Files sent with a submission caught by the honeypot are not
+        kept.
       security: []
       parameters:
         - $ref: '#/components/parameters/FormId'
@@ -86,7 +88,11 @@ paths:
         '402': { $ref: '#/components/responses/PaymentRequired' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: More than 5 files, or more than 4 MB in total
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        '507':
+          description: The form owner has no file storage left
     options:
       tags: [Submissions]
       summary: CORS preflight for a submission
@@ -107,6 +113,27 @@ paths:
               schema: { type: string, example: 'POST, OPTIONS' }
             Access-Control-Allow-Headers:
               schema: { type: string, example: 'Content-Type' }
+
+  /api/files/{id}:
+    get:
+      tags: [Submissions]
+      summary: Download an uploaded file
+      x-implementation-status: implemented
+      description: >
+        Checks that the signed-in user owns the form, then redirects to a
+        download link that works for one minute.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '302':
+          description: Redirect to the download link
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502':
+          description: The storage service did not answer
 
   /api/forms:
     get:

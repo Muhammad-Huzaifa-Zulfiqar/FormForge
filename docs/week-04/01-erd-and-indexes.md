@@ -58,6 +58,9 @@ erDiagram
         uuid submission_id FK
         text storage_path
         int size_bytes
+        text field "added by sql/file-uploads.sql"
+        text filename
+        text mime
     }
 
     WEBHOOKS {

@@ -9,6 +9,10 @@ function show(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value)
 }
 
+function size(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
 async function SubmissionsContent({ params }: { params: Promise<{ id: string }> }) {
   await connection()
   const { id } = await params
@@ -25,13 +29,14 @@ async function SubmissionsContent({ params }: { params: Promise<{ id: string }> 
     .maybeSingle()
   if (!form) notFound()
 
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from('submissions')
-    .select('id, data, is_spam, created_at')
+    .select('id, data, is_spam, created_at, files(id, filename, size_bytes)')
     .eq('form_id', id)
     .order('created_at', { ascending: false })
     .limit(100)
 
+  if (error) throw new Error(`Could not load submissions: ${error.message}`)
   const list = rows ?? []
   const spamCount = list.filter((r) => r.is_spam).length
 
@@ -59,12 +64,23 @@ async function SubmissionsContent({ params }: { params: Promise<{ id: string }> 
                   <span className="rounded bg-green-700 px-2 py-0.5 font-medium text-white">Message</span>
                 )}
               </div>
-              {fields.length === 0 && <div className="text-sm text-gray-500">No fields.</div>}
+              {fields.length === 0 && r.files.length === 0 && <div className="text-sm text-gray-500">No fields.</div>}
               {fields.map(([key, value]) => (
                 <div key={key} className="text-sm">
                   <span className="font-medium">{key}:</span> {show(value)}
                 </div>
               ))}
+              {r.files.length > 0 && (
+                <ul className="mt-2 flex flex-col gap-1 text-sm">
+                  {r.files.map((f) => (
+                    <li key={f.id}>
+                      {/* A plain link: this address starts a download, so it must not be prefetched. */}
+                      <a href={`/api/files/${f.id}`} className="break-all underline">{f.filename}</a>{' '}
+                      <span className="text-xs text-gray-500">{size(f.size_bytes)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           )
         })}
