@@ -20,11 +20,31 @@ paths:
     post:
       tags: [Submissions]
       summary: Submit a form (public)
+      x-implementation-status: implemented
       description: >
-        Accepts form-encoded or JSON bodies. Checks honeypot, then reCAPTCHA
-        (if enabled on the form), then the monthly quota. Spam is stored with
-        is_spam = true. If a _redirect field is present and is an http(s) URL,
-        responds with 303 to that URL.
+        Accepts form-encoded, multipart or JSON bodies. No authentication: the
+        form UUID in the path is the capability.
+
+
+        Checks run in this order, cheapest filter first — form exists (404),
+        domain allow-list (403), body parse (400), honeypot, per-IP rate limit
+        (429), reCAPTCHA if enabled (400), monthly quota (402), insert (500).
+
+
+        Reserved fields are stripped before storage: `_gotcha` is the honeypot,
+        `_redirect` is the post-submit redirect target, and
+        `g-recaptcha-response` is the captcha token.
+
+
+        Responds with `Access-Control-Allow-Origin: *` on every reply, including
+        errors. The `allowed_domain` check is enforced server-side rather than
+        through CORS, because CORS is not a security control — a non-browser
+        client can send any Origin header it likes.
+
+
+        Note: multipart bodies are accepted, but non-string parts are dropped.
+        File uploads are not stored yet, so the `files` table is unused until
+        Week 8.
       security: []
       parameters:
         - $ref: '#/components/parameters/FormId'
@@ -35,13 +55,24 @@ paths:
             schema:
               type: object
               additionalProperties: true
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: true
           application/json:
             schema:
               type: object
               additionalProperties: true
       responses:
         '200':
-          description: Submission saved
+          description: >
+            Submission saved.
+
+
+            Also returned when the `_gotcha` honeypot is filled in. That is
+            deliberate: the submission is stored with `is_spam = true` and the
+            caller is told it succeeded, so a bot cannot detect the filter and
+            adapt to it. Do not "fix" this to return 4xx.
           content:
             application/json:
               schema:
@@ -51,14 +82,41 @@ paths:
         '303':
           description: Redirect to the _redirect URL
         '400': { $ref: '#/components/responses/BadRequest' }
+        '402': { $ref: '#/components/responses/PaymentRequired' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+    options:
+      tags: [Submissions]
+      summary: CORS preflight for a submission
+      x-implementation-status: implemented
+      description: >
+        Answers the browser preflight that a cross-origin JSON submission
+        triggers. Allows POST and OPTIONS from any origin.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/FormId'
+      responses:
+        '204':
+          description: Preflight allowed
+          headers:
+            Access-Control-Allow-Origin:
+              schema: { type: string, example: '*' }
+            Access-Control-Allow-Methods:
+              schema: { type: string, example: 'POST, OPTIONS' }
+            Access-Control-Allow-Headers:
+              schema: { type: string, example: 'Content-Type' }
 
   /api/forms:
     get:
       tags: [Forms]
       summary: List my forms
+      x-implementation-status: implemented
+      description: >
+        Returns the signed-in user's forms, newest first. There is no
+        `owner_id` filter in the query: row-level security restricts rows to
+        `auth.uid() = owner_id`, so a future query that forgets the filter
+        still cannot leak another user's forms.
       responses:
         '200':
           description: Forms owned by the signed-in user
@@ -71,6 +129,11 @@ paths:
     post:
       tags: [Forms]
       summary: Create a form
+      x-implementation-status: implemented
+      description: >
+        `name` is the only required field. `notify_email` defaults to the
+        signed-in user's address. Note that `name` is currently checked for
+        presence and type but not for length.
       requestBody:
         required: true
         content:
@@ -89,6 +152,8 @@ paths:
     patch:
       tags: [Forms]
       summary: Update form settings
+      x-implementation-status: planned
+      x-planned-milestone: Week 9
       parameters:
         - $ref: '#/components/parameters/FormId'
       requestBody:
@@ -109,6 +174,11 @@ paths:
     delete:
       tags: [Forms]
       summary: Delete a form
+      x-implementation-status: planned
+      x-planned-milestone: Week 9
+      description: >
+        Deletes every submission for the form through ON DELETE CASCADE. There
+        is no recovery, so the UI must require typed confirmation.
       parameters:
         - $ref: '#/components/parameters/FormId'
       responses:
@@ -121,6 +191,12 @@ paths:
     get:
       tags: [Forms]
       summary: List submissions (paginated)
+      x-implementation-status: planned
+      x-planned-milestone: Week 6
+      description: >
+        The dashboard currently queries Supabase directly with a fixed
+        `.limit(100)` instead of calling this endpoint, which is why submission
+        counts cap at 100. Implementing this replaces that.
       parameters:
         - $ref: '#/components/parameters/FormId'
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -148,6 +224,8 @@ paths:
     get:
       tags: [Forms]
       summary: Download submissions as CSV
+      x-implementation-status: planned
+      x-planned-milestone: Week 8
       parameters:
         - $ref: '#/components/parameters/FormId'
       responses:
@@ -164,6 +242,8 @@ paths:
     post:
       tags: [Webhooks]
       summary: Add a webhook to a form
+      x-implementation-status: planned
+      x-planned-milestone: Week 8
       parameters:
         - $ref: '#/components/parameters/FormId'
       requestBody:
@@ -190,6 +270,8 @@ paths:
     delete:
       tags: [Webhooks]
       summary: Remove a webhook
+      x-implementation-status: planned
+      x-planned-milestone: Week 8
       parameters:
         - name: id
           in: path
@@ -205,6 +287,8 @@ paths:
     post:
       tags: [Billing]
       summary: Start Stripe Checkout
+      x-implementation-status: planned
+      x-planned-milestone: Week 8
       responses:
         '200':
           description: Checkout session URL
@@ -220,6 +304,8 @@ paths:
     post:
       tags: [Billing]
       summary: Receive Stripe events
+      x-implementation-status: planned
+      x-planned-milestone: Week 8
       description: Verified with the Stripe-Signature header, not a user session.
       security: []
       parameters:
@@ -250,21 +336,52 @@ components:
     Form:
       type: object
       properties:
-        id: { type: string, format: uuid }
+        id:
+          type: string
+          format: uuid
+          description: >
+            Also the public submission endpoint: POST /f/{id}. A v4 UUID has
+            122 bits of entropy, so it is not guessable, but it cannot be
+            rotated without changing the primary key. A separate rotatable
+            endpoint key is a Week 8 item.
         owner_id: { type: string, format: uuid }
         name: { type: string }
         notify_email: { type: string, format: email, nullable: true }
-        webhook_url: { type: string, format: uri, nullable: true }
+        webhook_url:
+          type: string
+          format: uri
+          nullable: true
+          description: >
+            Legacy single-webhook field from Week 1, superseded by the
+            one-to-many webhooks table and POST /api/forms/{id}/webhooks.
+            Still present on the row; scheduled for removal in Week 8.
         recaptcha_on: { type: boolean }
-        allowed_domain: { type: string, nullable: true }
+        allowed_domain:
+          type: string
+          nullable: true
+          description: >
+            Bare hostname, e.g. "example.com" — NOT an origin. The server
+            compares it against the hostname parsed out of the Origin header
+            (falling back to Referer), so "https://example.com" never matches
+            and silently rejects every submission with 403. Empty or null
+            accepts submissions from any origin.
+          example: example.com
         created_at: { type: string, format: date-time }
     FormInput:
       type: object
       properties:
-        name: { type: string }
+        name:
+          type: string
+          description: Required on create. Not currently length-limited.
         notify_email: { type: string, format: email }
         recaptcha_on: { type: boolean }
-        allowed_domain: { type: string }
+        allowed_domain:
+          type: string
+          description: >
+            Bare hostname, e.g. "example.com". Including a scheme or a path
+            ("https://example.com", "example.com/contact") never matches and
+            locks you out of your own form with 403.
+          example: example.com
     Submission:
       type: object
       properties:
@@ -296,7 +413,13 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Not allowed (not the owner, domain not allowed, or spam blocked)
+      description: >
+        Not allowed: either the caller does not own the resource, or the
+        submission's Origin hostname does not match the form's
+        allowed_domain.
+
+
+        Spam is NOT reported here — a tripped honeypot returns 200, by design.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -305,11 +428,33 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-    TooManyRequests:
-      description: Rate limit or monthly quota exceeded
+    PaymentRequired:
+      description: >
+        The form owner's monthly submission quota is exhausted (free plan: 50
+        non-spam submissions per month across all of their forms). The
+        submission was rejected and not stored.
+
+
+        Distinct from 429: retrying will not help. The owner must upgrade or
+        wait for the quota to reset at the start of the next month. Clients
+        should surface this to the visitor rather than retry.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Monthly quota reached }
+    TooManyRequests:
+      description: >
+        Per-visitor rate limit exceeded: more than 5 submissions in one minute
+        from the same client to the same form, identified by a salted hash of
+        the IP address.
+
+
+        Retrying after a short wait will succeed. Quota exhaustion returns 402,
+        not this.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: Too many submissions }
 
 security:
   - supabaseAuth: []
