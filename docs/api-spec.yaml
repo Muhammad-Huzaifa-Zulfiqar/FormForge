@@ -270,8 +270,11 @@ paths:
     post:
       tags: [Webhooks]
       summary: Add a webhook to a form
-      x-implementation-status: planned
-      x-planned-milestone: Week 8
+      x-implementation-status: implemented
+      description: >
+        `target_url` must be a public https address. What is sent, and how to
+        check its signature, is described in docs/webhooks.md. Forms of other
+        users answer 404.
       parameters:
         - $ref: '#/components/parameters/FormId'
       requestBody:
@@ -291,15 +294,15 @@ paths:
               schema: { $ref: '#/components/schemas/Webhook' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The form already has 3 webhooks
 
   /api/webhooks/{id}:
     delete:
       tags: [Webhooks]
       summary: Remove a webhook
-      x-implementation-status: planned
-      x-planned-milestone: Week 8
+      x-implementation-status: implemented
       parameters:
         - name: id
           in: path
@@ -308,8 +311,19 @@ paths:
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/cron/webhooks:
+    post:
+      tags: [Webhooks]
+      summary: Send webhooks that are due
+      x-implementation-status: implemented
+      description: >
+        Called by the Supabase scheduler when a retry is waiting. Open on
+        purpose: it can only send deliveries that are already due, once each.
+      security: []
+      responses:
+        '202': { description: Started }
 
   /api/billing/checkout:
     post:
@@ -425,6 +439,7 @@ components:
         form_id: { type: string, format: uuid }
         target_url: { type: string, format: uri }
         active: { type: boolean }
+        secret: { type: string, description: Signs every message }
     Error:
       type: object
       properties:

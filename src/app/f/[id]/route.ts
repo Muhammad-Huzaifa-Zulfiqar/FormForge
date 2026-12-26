@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto'
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { UPLOAD_BUCKET, readUploads, type Upload } from '@/lib/files'
 import { hostnameOf, safeRedirect } from '@/lib/redirect'
 import { HONEYPOT_FIELD, isHoneypotTripped, hashIp, verifyRecaptcha } from '@/lib/spam'
+import { deliverDue } from '@/lib/webhooks'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -131,6 +132,9 @@ export async function POST(
     return json({ error: 'Could not save submission' }, 500)
   }
   if (!saved) return json({ error: 'Monthly quota reached' }, 402)
+
+  // The database queued any webhooks with the message. Send them once the visitor has an answer.
+  after(() => deliverDue(db))
 
   // 9. Redirect back to the site if requested, else JSON
   const redirectTo = safeRedirect(body._redirect, form.allowed_domain, source)
