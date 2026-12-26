@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { hostnameOf, safeRedirect } from '@/lib/redirect'
 import { HONEYPOT_FIELD, isHoneypotTripped, hashIp, verifyRecaptcha } from '@/lib/spam'
 
 const CORS = {
@@ -24,17 +25,15 @@ export async function POST(
   // 1. Find the form
   const { data: form } = await db
     .from('forms')
-    .select('id, owner_id, recaptcha_on, allowed_domain')
+    .select('id, recaptcha_on, allowed_domain')
     .eq('id', id)
     .single()
   if (!form) return json({ error: 'Form not found' }, 404)
 
   // 2. Optional domain allow-list
-  if (form.allowed_domain) {
-    const source = req.headers.get('origin') ?? req.headers.get('referer') ?? ''
-    let host = ''
-    try { host = new URL(source).hostname } catch {}
-    if (host !== form.allowed_domain) return json({ error: 'Domain not allowed' }, 403)
+  const source = req.headers.get('origin') ?? req.headers.get('referer')
+  if (form.allowed_domain && hostnameOf(source) !== form.allowed_domain) {
+    return json({ error: 'Domain not allowed' }, 403)
   }
 
   // 3. Parse body (HTML form-encoded or JSON)
@@ -42,6 +41,7 @@ export async function POST(
   try {
     if ((req.headers.get('content-type') ?? '').includes('application/json')) {
       body = await req.json()
+      if (body === null || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object')
     } else {
       const fd = await req.formData()
       body = Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === 'string'))
@@ -77,35 +77,21 @@ export async function POST(
     return json({ error: 'reCAPTCHA failed' }, 400)
   }
 
-  // 7. Monthly quota (free plan = 50)
-  const { data: sub } = await db
-    .from('subscriptions')
-    .select('monthly_quota')
-    .eq('user_id', form.owner_id)
-    .maybeSingle()
-  const quota = sub?.monthly_quota ?? 50
-  const { data: ownerForms } = await db.from('forms').select('id').eq('owner_id', form.owner_id)
-  const monthStart = new Date()
-  monthStart.setUTCDate(1)
-  monthStart.setUTCHours(0, 0, 0, 0)
-  const { count: used } = await db
-    .from('submissions')
-    .select('id', { count: 'exact', head: true })
-    .in('form_id', (ownerForms ?? []).map((f) => f.id))
-    .eq('is_spam', false)
-    .gte('created_at', monthStart.toISOString())
-  if ((used ?? 0) >= quota) return json({ error: 'Monthly quota reached' }, 402)
-
-  // 8. Save
-  const { error } = await db
-    .from('submissions')
-    .insert({ form_id: id, data, is_spam: false, ip_hash: ipHash })
-  if (error) return json({ error: 'Could not save submission' }, 500)
+  // 7 + 8. Check the monthly quota and save, as one step in the database, so
+  // parallel submissions cannot all slip past the limit (sql/launch-safety.sql)
+  const { data: saved, error } = await db.rpc('save_submission', {
+    p_form_id: id,
+    p_data: data,
+    p_ip_hash: ipHash,
+  })
+  if (error) {
+    console.error('save_submission failed:', error.code, error.message)
+    return json({ error: 'Could not save submission' }, 500)
+  }
+  if (!saved) return json({ error: 'Monthly quota reached' }, 402)
 
   // 9. Redirect back to the site if requested, else JSON
-  const redirectTo = typeof body._redirect === 'string' ? body._redirect : null
-  if (redirectTo && /^https?:\/\//.test(redirectTo)) {
-    return NextResponse.redirect(redirectTo, 303)
-  }
+  const redirectTo = safeRedirect(body._redirect, form.allowed_domain, source)
+  if (redirectTo) return NextResponse.redirect(redirectTo, 303)
   return json({ ok: true })
 }

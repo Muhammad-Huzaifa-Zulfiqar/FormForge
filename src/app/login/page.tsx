@@ -14,11 +14,13 @@ export default function LoginPage() {
     e.preventDefault()
     setMsg('')
     const supabase = createClient()
-    const { error } =
+    const { data, error } =
       mode === 'login'
         ? await supabase.auth.signInWithPassword({ email, password })
         : await supabase.auth.signUp({ email, password })
     if (error) return setMsg(error.message)
+    // Supabase returns no session until the new address is confirmed.
+    if (!data.session) return setMsg('Check your email to confirm your address, then log in.')
     router.push('/dashboard')
     router.refresh()
   }
@@ -37,7 +39,7 @@ export default function LoginPage() {
           {mode === 'login' ? 'Log in' : 'Sign up'}
         </button>
       </form>
-      {msg && <p className="mt-3 text-sm text-red-600">{msg}</p>}
+      {msg && <p role="status" className="mt-3 text-sm text-red-600">{msg}</p>}
       <button className="mt-4 text-sm underline"
         onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
         {mode === 'login' ? 'Need an account? Sign up' : 'Have an account? Log in'}

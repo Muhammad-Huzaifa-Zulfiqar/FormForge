@@ -32,7 +32,8 @@ paths:
 
 
         Reserved fields are stripped before storage: `_gotcha` is the honeypot,
-        `_redirect` is the post-submit redirect target, and
+        `_redirect` is the post-submit redirect target (ignored unless it is on
+        `allowed_domain` or, when that is not set, on the submitting site), and
         `g-recaptcha-response` is the captcha token.
 
 

@@ -9,7 +9,12 @@ export function isHoneypotTripped(body: Record<string, unknown>): boolean {
 }
 
 // Store a salted hash instead of the raw IP (privacy + still usable for rate limiting).
-export function hashIp(ip: string, salt = process.env.IP_HASH_SALT ?? 'dev-salt'): string {
+export function hashIp(ip: string, salt = process.env.IP_HASH_SALT): string {
+  if (!salt) {
+    // With a publicly known salt, hashes could be turned back into IP addresses.
+    if (process.env.NODE_ENV === 'production') throw new Error('IP_HASH_SALT is not set')
+    salt = 'dev-salt'
+  }
   return createHash('sha256').update(`${salt}:${ip}`).digest('hex')
 }
 
