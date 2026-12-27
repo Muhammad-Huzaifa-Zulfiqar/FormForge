@@ -3,6 +3,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --chart-messages: #257de0;
+  --chart-spam: #f47230;
+  --chart-delivered: #00b894;
+  --chart-failed: #dc3c3d;
 }
 
 @theme inline {
@@ -16,6 +20,9 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+    --chart-messages: #338ced;
+    --chart-spam: #e76624;
+    --chart-delivered: #00a888;
   }
 }
 

@@ -30,6 +30,7 @@ erDiagram
     SUBMISSIONS ||--o| EMAIL_ALERTS : "alerts by"
     SUBMISSIONS ||--o{ WEBHOOK_DELIVERIES : "is sent by"
     WEBHOOK_DELIVERIES ||--o{ WEBHOOK_LOGS : "is tried in"
+    AUTH_USERS ||--o| ACCOUNTS : "has the role in"
 
     AUTH_USERS {
         uuid id PK "managed by Supabase Auth"
@@ -98,6 +99,23 @@ erDiagram
         timestamptz run_at
         timestamptz locked_at
         text last_error
+        timestamptz created_at
+    }
+
+    ACCOUNTS {
+        uuid user_id PK, FK "table added by sql/admin-portal.sql"
+        text role "user, admin"
+        boolean suspended
+        timestamptz updated_at
+    }
+
+    AUDIT_LOG {
+        bigint id PK "table added by sql/admin-portal.sql"
+        uuid actor_id "no foreign key, entries outlive accounts"
+        text actor_email
+        text action
+        text target
+        jsonb detail "old and new values"
         timestamptz created_at
     }
 

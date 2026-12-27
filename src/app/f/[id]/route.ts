@@ -138,6 +138,7 @@ export async function POST(
   // Remove the files only when the database said no. With a lost connection (no
   // error code) the message may have been saved, and it would lose its files.
   if (error ? error.code : !saved) await discard(db, files)
+  if (error?.code === 'FF403') return json({ error: 'This form is not accepting messages' }, 403)
   if (error?.code === 'FF507') return json({ error: 'This form has no file storage left' }, 507)
   if (error) {
     console.error('save_submission failed:', error.code, error.message)

@@ -28,7 +28,8 @@ paths:
 
         Checks run in this order, cheapest filter first — form exists (404),
         domain allow-list (403), body parse (400), honeypot, per-IP rate limit
-        (429), reCAPTCHA if enabled (400), monthly quota (402), insert (500).
+        (429), reCAPTCHA if enabled (400), suspended account (403), monthly
+        quota (402), insert (500).
 
 
         Reserved fields are stripped before storage: `_gotcha` is the honeypot,

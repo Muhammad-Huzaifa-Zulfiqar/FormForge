@@ -167,6 +167,8 @@ describe('POST /f/{id} with files', () => {
     expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([402, 0])
     state.rpc = { data: null, error: { code: 'FF507', message: 'full' } }
     expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([507, 0])
+    state.rpc = { data: null, error: { code: 'FF403', message: 'account suspended' } }
+    expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([403, 0])
     state.rpc = { data: null, error: { code: '', message: 'connection lost' } }
     expect([(await sendFiles(one)).status, state.bucket.size]).toEqual([500, 1])
     state.bucket.clear()
