@@ -77,11 +77,12 @@ async function SubmissionsContent({ params, searchParams }: Props) {
   const input = 'rounded border p-2 dark:scheme-dark'
 
   return (
-    <main className="mx-auto w-full max-w-3xl p-6">
-      <Link href="/dashboard" className="text-sm underline">Back to my forms</Link>
-      <h1 className="mt-3 text-2xl font-semibold">{form.name}</h1>
-      <p className="mb-6 text-sm text-gray-500">
-        <Link href={`${path}/webhooks`} className="underline">Alerts and webhooks</Link>
+    <main className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+      <Link href="/dashboard" className="tap text-sm underline">Back to my forms</Link>
+      <h1 className="mt-3 text-2xl font-semibold break-words">{form.name}</h1>
+      <p className="mb-6 flex gap-4 text-sm text-gray-500">
+        <Link href={`${path}/webhooks`} className="tap underline">Alerts and webhooks</Link>
+        <Link href={`${path}/settings`} className="tap underline">Settings</Link>
       </p>
 
       <nav aria-label="Message folders" className="mb-4 flex gap-4 border-b text-sm">
@@ -94,24 +95,24 @@ async function SubmissionsContent({ params, searchParams }: Props) {
       </nav>
 
       {/* The key gives the inputs their new values when the filters change through a link. */}
-      <Form key={toQuery(filters)} action={path} className="mb-4 flex flex-wrap items-end gap-3 text-sm">
+      <Form key={toQuery(filters)} action={path} className="mb-4 grid grid-cols-2 items-end gap-3 text-sm sm:flex">
         {filters.view !== 'inbox' && <input type="hidden" name="view" value={filters.view} />}
-        <label className="flex min-w-48 flex-1 flex-col gap-1">Search
+        <label className="col-span-2 flex min-w-48 flex-1 flex-col gap-1">Search
           <input type="search" name="q" defaultValue={filters.q} maxLength={100} placeholder="Name, email or words" className={input} />
         </label>
-        <label className="flex flex-col gap-1">From
+        <label className="flex min-w-0 flex-col gap-1">From
           <input type="date" name="from" defaultValue={filters.from} className={input} />
         </label>
-        <label className="flex flex-col gap-1">To
+        <label className="flex min-w-0 flex-col gap-1">To
           <input type="date" name="to" defaultValue={filters.to} className={input} />
         </label>
-        <button className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black">Search</button>
+        <button className="col-span-2 rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black">Search</button>
       </Form>
       <p className="mb-4 flex flex-wrap gap-x-4 text-sm text-gray-500">
-        {searching && <Link href={path + toQuery({ view: filters.view, q: '', from: '', to: '' })} className="underline">Clear search</Link>}
+        {searching && <Link href={path + toQuery({ view: filters.view, q: '', from: '', to: '' })} className="tap underline">Clear search</Link>}
         {total > 0 && (
           // A plain link: this address starts a download, so it must not be prefetched.
-          <a href={`/api/forms/${encodeURIComponent(id)}/export.csv${toQuery(filters)}`} className="underline">
+          <a href={`/api/forms/${encodeURIComponent(id)}/export.csv${toQuery(filters)}`} className="tap underline">
             Export {total === 1 ? '1 message' : `${total} messages`} (CSV)
           </a>
         )}
@@ -153,7 +154,7 @@ async function SubmissionsContent({ params, searchParams }: Props) {
                       {r.files.map((f) => (
                         <li key={f.id}>
                           {/* A plain link, for the same reason as the export. */}
-                          <a href={`/api/files/${f.id}`} className="break-all underline">{f.filename}</a>{' '}
+                          <a href={`/api/files/${f.id}`} className="tap break-all underline">{f.filename}</a>{' '}
                           <span className="text-xs text-gray-500">{size(f.size_bytes)}</span>
                         </li>
                       ))}
@@ -180,7 +181,7 @@ async function SubmissionsContent({ params, searchParams }: Props) {
 
 export default function SubmissionsPage(props: Props) {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-3xl p-6 text-sm text-gray-500">Loading...</main>}>
+    <Suspense fallback={<main className="mx-auto w-full max-w-3xl p-4 text-sm text-gray-500 sm:p-6">Loading...</main>}>
       <SubmissionsContent {...props} />
     </Suspense>
   )

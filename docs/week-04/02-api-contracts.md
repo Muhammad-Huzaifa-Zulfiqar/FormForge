@@ -37,8 +37,8 @@ The spec now carries 12 operations: **4 implemented, 8 planned**, each tagged wi
 | `OPTIONS /f/{id}` | ✅ *(added Week 4)* | `src/app/f/[id]/route.ts` | **Implemented** — was missing from the spec |
 | `GET /api/forms` | ✅ | `src/app/api/forms/route.ts` | **Implemented** |
 | `POST /api/forms` | ✅ | `src/app/api/forms/route.ts` | **Implemented** |
-| `PATCH /api/forms/{id}` | ✅ | — | Planned — Week 9 |
-| `DELETE /api/forms/{id}` | ✅ | — | Planned — Week 9 |
+| `PATCH /api/forms/{id}` | ✅ | `src/app/api/forms/[id]/route.ts` | **Implemented** (Week 9 work, name only) |
+| `DELETE /api/forms/{id}` | ✅ | `src/app/api/forms/[id]/route.ts` | **Implemented** (Week 9 work) |
 | `GET /api/forms/{id}/submissions` | ✅ | — | Planned — Week 6 (dashboard reads Supabase directly today) |
 | `GET /api/forms/{id}/export.csv` | ✅ | — | Planned — Week 8 |
 | `POST /api/forms/{id}/webhooks` | ✅ | `src/app/api/forms/[id]/webhooks/route.ts` | **Implemented** (Week 8 work) |
@@ -174,11 +174,10 @@ this week.
 | Operation | Request | Success | Errors |
 |---|---|---|---|
 | `GET /api/forms` | — | `200` array of `Form`, newest first | `401`, `500` |
-| `POST /api/forms` | `{ name: string, notify_email?: string }` | `201` the created `Form` | `400 name is required`, `401`, `500` |
+| `POST /api/forms` | `{ name: string, notify_email?: string }` | `201` the created `Form` | `400 name must have 1 to 100 characters`, `401`, `500` |
 
 `POST` defaults `notify_email` to the signed-in user's email and accepts no other address (null turns alerts off). `name` is the only required field; it
-is checked for presence and type but **not** for length, so a 10 000-character name is currently
-accepted — add a bound when the `PATCH` route is written.
+has 1 to 100 characters after extra spaces are removed (bound added in Week 9, together with `PATCH`).
 
 ---
 

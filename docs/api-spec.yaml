@@ -162,8 +162,8 @@ paths:
       description: >
         `name` is the only required field. `notify_email` defaults to the
         signed-in user's address, which is also the only address allowed
-        (400 otherwise); send null to turn email alerts off. Note that `name` is currently checked for
-        presence and type but not for length.
+        (400 otherwise); send null to turn email alerts off. `name` has 1 to 100
+        characters after extra spaces are removed.
       requestBody:
         required: true
         content:
@@ -181,16 +181,22 @@ paths:
   /api/forms/{id}:
     patch:
       tags: [Forms]
-      summary: Update form settings
-      x-implementation-status: planned
-      x-planned-milestone: Week 9
+      summary: Rename a form
+      x-implementation-status: implemented
+      description: >
+        Changes `name` only; other fields are ignored for now. Someone else's
+        form answers 404, because row-level security hides it.
       parameters:
         - $ref: '#/components/parameters/FormId'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/FormInput' }
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '200':
           description: Updated form
@@ -199,22 +205,20 @@ paths:
               schema: { $ref: '#/components/schemas/Form' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     delete:
       tags: [Forms]
       summary: Delete a form
-      x-implementation-status: planned
-      x-planned-milestone: Week 9
+      x-implementation-status: implemented
       description: >
-        Deletes every submission for the form through ON DELETE CASCADE. There
-        is no recovery, so the UI must require typed confirmation.
+        Deletes every submission for the form through ON DELETE CASCADE, then
+        the stored files. There is no recovery, so the UI requires typed
+        confirmation.
       parameters:
         - $ref: '#/components/parameters/FormId'
       responses:
         '204': { description: Deleted }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /api/forms/{id}/submissions:
@@ -436,7 +440,7 @@ components:
       properties:
         name:
           type: string
-          description: Required on create. Not currently length-limited.
+          description: Required on create. 1 to 100 characters.
         notify_email: { type: string, format: email, nullable: true }
         recaptcha_on: { type: boolean }
         allowed_domain:

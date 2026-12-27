@@ -18,12 +18,12 @@ async function Content({ searchParams }: Props) {
 
 export default function ResetPasswordPage(props: Props) {
   return (
-    <main className="mx-auto mt-24 w-full max-w-sm p-6">
+    <main className="mx-auto mt-6 w-full max-w-sm p-4 sm:mt-24 sm:p-6">
       <h1 className="mb-4 text-2xl font-semibold">Choose a new password</h1>
       <Suspense fallback={<p className="text-sm text-gray-500">Loading...</p>}>
         <Content {...props} />
       </Suspense>
-      <Link href="/forgot-password" className="mt-4 inline-block text-sm underline">Send me a new link</Link>
+      <Link href="/forgot-password" className="tap mt-4 text-sm underline">Send me a new link</Link>
     </main>
   )
 }
