@@ -19,6 +19,10 @@ export async function POST(
   const { data: form } = await supabase.from('forms').select('id').eq('id', id).maybeSingle()
   if (!form) return NextResponse.json({ error: 'Form not found' }, { status: 404 })
 
+  const { data: same } = await supabase
+    .from('webhooks').select('id').eq('form_id', id).eq('target_url', target).limit(1)
+  if (same?.length) return NextResponse.json({ error: 'This form already sends to that address' }, { status: 409 })
+
   const { data, error } = await supabase
     .from('webhooks')
     .insert({ form_id: id, target_url: target })

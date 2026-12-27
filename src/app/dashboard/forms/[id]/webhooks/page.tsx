@@ -1,16 +1,17 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { revalidatePath } from 'next/cache'
 import { after, connection } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { deliverDue, parseTarget } from '@/lib/webhooks'
+import { SubmitButton } from './submit-button'
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }
 
 const ERRORS: Record<string, string> = {
   address: 'Enter a public address that starts with https://',
+  duplicate: 'This form already sends to that address.',
   limit: 'A form can have up to 3 webhooks. Remove one first.',
   save: 'The webhook could not be saved. Try again.',
 }
@@ -28,26 +29,32 @@ async function signedIn() {
   return supabase
 }
 
+const pageOf = (formId: string) => `/dashboard/forms/${encodeURIComponent(formId)}/webhooks`
+
 // In every action below, row-level security limits the user to their own rows.
+// Each ends on the plain page address, which also clears an old error message.
 async function addWebhook(formId: string, formData: FormData) {
   'use server'
   const supabase = await signedIn()
-  const page = `/dashboard/forms/${encodeURIComponent(formId)}/webhooks`
+  const page = pageOf(formId)
   const target = parseTarget(formData.get('target_url'))
   if (!target) redirect(`${page}?error=address`)
+  const { data: same } = await supabase
+    .from('webhooks').select('id').eq('form_id', formId).eq('target_url', target).limit(1)
+  if (same?.length) redirect(`${page}?error=duplicate`)
   const { error } = await supabase.from('webhooks').insert({ form_id: formId, target_url: target })
   if (error) redirect(`${page}?error=${error.code === 'FF409' ? 'limit' : 'save'}`)
   redirect(page)
 }
 
-async function removeWebhook(id: string) {
+async function removeWebhook(formId: string, id: string) {
   'use server'
   const supabase = await signedIn()
   await supabase.from('webhooks').delete().eq('id', id)
-  revalidatePath('/dashboard/forms/[id]/webhooks', 'page')
+  redirect(pageOf(formId))
 }
 
-async function sendAgain(id: string) {
+async function sendAgain(formId: string, id: string) {
   'use server'
   const supabase = await signedIn()
   const { data: own } = await supabase.from('webhook_deliveries').select('id').eq('id', id).maybeSingle()
@@ -61,7 +68,7 @@ async function sendAgain(id: string) {
       .eq('status', 'failed')
     after(() => deliverDue(db))
   }
-  revalidatePath('/dashboard/forms/[id]/webhooks', 'page')
+  redirect(pageOf(formId))
 }
 
 async function WebhooksContent({ params, searchParams }: Props) {
@@ -99,7 +106,7 @@ async function WebhooksContent({ params, searchParams }: Props) {
         <input name="target_url" type="url" required pattern="https://.*" maxLength={2000}
           aria-label="Webhook address" placeholder="https://example.com/new-message"
           className="min-w-0 flex-1 rounded border p-2" />
-        <button className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black">Add webhook</button>
+        <SubmitButton busy="Adding..." className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black">Add webhook</SubmitButton>
       </form>
       {problem && <p role="alert" className="text-sm text-red-600">{ERRORS[problem] ?? ERRORS.save}</p>}
 
@@ -108,7 +115,7 @@ async function WebhooksContent({ params, searchParams }: Props) {
           <li key={h.id} className="rounded border p-3 text-sm">
             <div className="flex items-start justify-between gap-3">
               <span className="break-all">{h.target_url}</span>
-              <form action={removeWebhook.bind(null, h.id)}><button className="underline">Remove</button></form>
+              <form action={removeWebhook.bind(null, id, h.id)}><SubmitButton busy="Removing..." className="underline">Remove</SubmitButton></form>
             </div>
             <details className="mt-2 text-gray-500">
               <summary className="cursor-pointer">Signing secret</summary>
@@ -136,7 +143,7 @@ async function WebhooksContent({ params, searchParams }: Props) {
                 </div>
               )}
               {d.status === 'failed' && (
-                <form action={sendAgain.bind(null, d.id)} className="mt-2"><button className="underline">Send again</button></form>
+                <form action={sendAgain.bind(null, id, d.id)} className="mt-2"><SubmitButton busy="Sending..." className="underline">Send again</SubmitButton></form>
               )}
             </li>
           )

@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   form: null as null | object,
   insert: { data: { id: 'w' } as null | object, error: null as null | { code: string; message: string } },
   removed: [] as object[],
+  same: [] as object[],
   added: [] as object[],
 }))
 vi.mock('@/lib/supabase/server', () => ({
@@ -15,6 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
       table === 'forms'
         ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.form }) }) }) }
         : {
+            select: () => ({ eq: () => ({ eq: () => ({ limit: async () => ({ data: state.same }) }) }) }),
             insert: (row: object) => { state.added.push(row); return { select: () => ({ single: async () => state.insert }) } },
             delete: () => ({ eq: () => ({ select: async () => ({ data: state.removed }) }) }),
           },
@@ -28,7 +30,7 @@ const add = (body: string) => POST(new NextRequest('https://x.test/', { method: 
 const good = JSON.stringify({ target_url: 'https://example.com/hook' })
 
 beforeEach(() => {
-  Object.assign(state, { user: {}, form: {}, removed: [], added: [], insert: { data: { id: 'w' }, error: null } })
+  Object.assign(state, { user: {}, form: {}, removed: [], same: [], added: [], insert: { data: { id: 'w' }, error: null } })
 })
 
 it('adds a webhook to a form the user owns', async () => {
@@ -46,6 +48,11 @@ it('refuses strangers, bad addresses, other forms and a fourth webhook', async (
   expect((await add(good)).status).toBe(404)
   state.user = null
   expect((await add(good)).status).toBe(401)
+  expect(state.added).toEqual([])
+})
+it('refuses an address the form already has', async () => {
+  state.same = [{ id: 'w' }]
+  expect((await add(good)).status).toBe(409)
   expect(state.added).toEqual([])
 })
 it('removes only what the user owns', async () => {
