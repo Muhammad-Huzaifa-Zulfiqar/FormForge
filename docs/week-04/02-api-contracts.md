@@ -175,7 +175,7 @@ this week.
 | `GET /api/forms` | — | `200` array of `Form`, newest first | `401`, `500` |
 | `POST /api/forms` | `{ name: string, notify_email?: string }` | `201` the created `Form` | `400 name is required`, `401`, `500` |
 
-`POST` defaults `notify_email` to the signed-in user's email. `name` is the only required field; it
+`POST` defaults `notify_email` to the signed-in user's email and accepts no other address (null turns alerts off). `name` is the only required field; it
 is checked for presence and type but **not** for length, so a 10 000-character name is currently
 accepted — add a bound when the `PATCH` route is written.
 

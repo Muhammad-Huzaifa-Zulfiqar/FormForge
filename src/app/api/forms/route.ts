@@ -25,9 +25,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'name is required' }, { status: 400 })
   }
 
+  // Alerts only go to the owner's own address. null turns them off.
+  if (notify_email != null && String(notify_email).toLowerCase() !== user.email?.toLowerCase()) {
+    return NextResponse.json({ error: 'notify_email must be the address of your account' }, { status: 400 })
+  }
+
   const { data, error } = await supabase
     .from('forms')
-    .insert({ owner_id: user.id, name, notify_email: notify_email ?? user.email })
+    .insert({ owner_id: user.id, name, notify_email: notify_email === null ? null : user.email })
     .select()
     .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

@@ -1,7 +1,7 @@
 # Webhooks
 
 FormForge can tell another website or app each time a form receives a message. Add an address under
-**Dashboard > your form > Webhooks**. Each form can have up to 3.
+**Dashboard > your form > Alerts and webhooks**. Each form can have up to 3.
 
 ## What is sent
 
