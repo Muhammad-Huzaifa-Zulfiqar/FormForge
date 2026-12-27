@@ -1,8 +1,8 @@
 alter table forms
-  add column recaptcha_on boolean default false,
-  add column allowed_domain text;
+  add column if not exists recaptcha_on boolean default false,
+  add column if not exists allowed_domain text;
 
-alter table submissions add column ip_hash text;
+alter table submissions add column if not exists ip_hash text;
 
 create table files (
   id uuid primary key default gen_random_uuid(),
