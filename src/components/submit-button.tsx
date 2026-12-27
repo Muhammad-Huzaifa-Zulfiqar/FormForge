@@ -5,7 +5,7 @@ import { useFormStatus } from 'react-dom'
 export function SubmitButton({ children, busy, className }: { children: string; busy: string; className: string }) {
   const { pending } = useFormStatus()
   return (
-    <button disabled={pending} className={`${className} disabled:opacity-50`}>
+    <button disabled={pending} aria-busy={pending} className={`${className} disabled:opacity-50`}>
       {pending ? busy : children}
     </button>
   )

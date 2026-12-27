@@ -31,3 +31,31 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Links that stand alone, such as "Back to my forms". */
+.tap,
+nav a {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Phones: controls big enough for a finger, and text that iPhones do not zoom into. */
+@media (max-width: 40rem), (pointer: coarse) {
+  button,
+  summary,
+  nav a,
+  .tap {
+    min-height: 2.75rem;
+  }
+  summary {
+    align-content: center;
+  }
+  input:not([type="checkbox"]) {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+  input[type="checkbox"] {
+    width: 1.375rem;
+    height: 1.375rem;
+  }
+}

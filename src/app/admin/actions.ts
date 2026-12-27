@@ -3,12 +3,11 @@ import { refresh } from 'next/cache'
 import { after } from 'next/server'
 import { requireAdmin } from '@/lib/admin'
 import { sendDueAlerts } from '@/lib/email-alerts'
+import { FAILED, type Result } from '@/lib/result'
 import { parseIds } from '@/lib/submissions'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { deliverDue } from '@/lib/webhooks'
 
-export type Result = { ok: boolean; text: string }
-const FAILED: Result = { ok: false, text: 'That did not work. Try again.' }
 const TEXT: Record<string, string> = {
   FF400: 'That change is not allowed.',
   FF404: 'That user no longer exists.',

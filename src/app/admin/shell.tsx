@@ -6,8 +6,8 @@ const PAGES = [['/admin', 'Overview'], ['/admin/users', 'Users'], ['/admin/jobs'
 // Drawn only after requireAdmin(), so visitors without the role never see it.
 export function Shell({ current, children }: { current: string; children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-5xl p-6">
-      <Link href="/dashboard" className="text-sm underline">Back to my forms</Link>
+    <main className="mx-auto w-full max-w-5xl p-4 sm:p-6">
+      <Link href="/dashboard" className="tap text-sm underline">Back to my forms</Link>
       <h1 className="mt-3 text-2xl font-semibold">Admin portal</h1>
       <nav aria-label="Admin pages" className="mt-5 mb-6 flex flex-wrap gap-x-5 gap-y-2 border-b text-sm">
         {PAGES.map(([href, name]) => (
@@ -24,7 +24,7 @@ export function Shell({ current, children }: { current: string; children: ReactN
 
 export function Loading({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<main className="mx-auto w-full max-w-5xl p-6 text-sm text-gray-500">Loading...</main>}>
+    <Suspense fallback={<main className="mx-auto w-full max-w-5xl p-4 text-sm text-gray-500 sm:p-6">Loading...</main>}>
       {children}
     </Suspense>
   )

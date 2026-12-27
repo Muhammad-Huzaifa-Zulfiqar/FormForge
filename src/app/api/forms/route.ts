@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { NAME_MAX, parseName } from '@/lib/forms'
 import { createClient } from '@/lib/supabase/server'
 
 export async function GET() {
@@ -20,9 +21,11 @@ export async function POST(req: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { name, notify_email } = await req.json().catch(() => ({}))
-  if (!name || typeof name !== 'string') {
-    return NextResponse.json({ error: 'name is required' }, { status: 400 })
+  const body = await req.json().catch(() => null)
+  const name = parseName(body?.name)
+  const notify_email = body?.notify_email
+  if (!name) {
+    return NextResponse.json({ error: `name must have 1 to ${NAME_MAX} characters` }, { status: 400 })
   }
 
   // Alerts only go to the owner's own address. null turns them off.

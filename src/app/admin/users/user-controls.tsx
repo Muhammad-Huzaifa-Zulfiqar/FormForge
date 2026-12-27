@@ -1,23 +1,16 @@
 'use client'
-import { useState, useTransition, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
+import { useAction } from '@/components/use-action'
 import type { Account } from '@/lib/admin'
-import { updateUser, type Result } from '../actions'
+import { updateUser } from '../actions'
 
 export function UserControls({ user, isSelf }: { user: Pick<Account, 'id' | 'email' | 'role' | 'suspended' | 'quota'>; isSelf: boolean }) {
-  const [busy, start] = useTransition()
-  const [result, setResult] = useState<Result | null>(null)
+  const [busy, run] = useAction()
   const name = user.email ?? 'this user'
 
   function save(change: Parameters<typeof updateUser>[1], question?: string) {
     if (question && !window.confirm(question)) return
-    setResult(null)
-    start(async () => {
-      try {
-        setResult(await updateUser(user.id, change))
-      } catch {
-        setResult({ ok: false, text: 'That did not work. Reload the page and try again.' })
-      }
-    })
+    run(() => updateUser(user.id, change))
   }
   function saveQuota(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -49,9 +42,7 @@ export function UserControls({ user, isSelf }: { user: Pick<Account, 'id' | 'ema
           </button>
         </>
       )}
-      <span role="status" className={result?.ok === false ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}>
-        {busy ? 'Saving...' : result?.text}
-      </span>
+      {busy && <span role="status" className="text-gray-600 dark:text-gray-400">Saving...</span>}
     </div>
   )
 }

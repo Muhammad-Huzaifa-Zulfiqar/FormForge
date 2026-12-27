@@ -37,12 +37,12 @@ async function Content({ searchParams }: { searchParams: Promise<{ sent?: string
 
 export default function ForgotPasswordPage({ searchParams }: { searchParams: Promise<{ sent?: string }> }) {
   return (
-    <main className="mx-auto mt-24 w-full max-w-sm p-6">
+    <main className="mx-auto mt-6 w-full max-w-sm p-4 sm:mt-24 sm:p-6">
       <h1 className="mb-4 text-2xl font-semibold">Forgot password</h1>
       <Suspense fallback={<p className="text-sm text-gray-500">Loading...</p>}>
         <Content searchParams={searchParams} />
       </Suspense>
-      <Link href="/login" className="mt-4 inline-block text-sm underline">Back to log in</Link>
+      <Link href="/login" className="tap mt-4 text-sm underline">Back to log in</Link>
     </main>
   )
 }

@@ -20,7 +20,7 @@ three the remaining milestones need, so the gap between current and target UI is
 | S2 | Forms dashboard | `/dashboard` | ✅ Built | `src/app/dashboard/page.tsx` |
 | S3 | Submissions list | `/dashboard/forms/[id]` | ✅ Built | `src/app/dashboard/forms/[id]/page.tsx` |
 | S4 | Install snippet | `/dashboard/forms/[id]/install` | ⬜ Planned | Week 6 — vertical slice |
-| S5 | Form settings | `/dashboard/forms/[id]/settings` | ⬜ Planned | Week 9 — `PATCH /api/forms/{id}` |
+| S5 | Form settings | `/dashboard/forms/[id]/settings` | ✅ Built | Added in Week 9, see `docs/form-settings.md`. Allowed domain and reCAPTCHA are still planned |
 | S6 | Usage & upgrade | `/dashboard/billing` | ⬜ Planned | Week 8 — Stripe checkout |
 | S7 | Admin portal | `/admin` | ✅ Built | Added in Week 9, see `docs/admin-portal.md` |
 
@@ -104,10 +104,10 @@ built client-side from `NEXT_PUBLIC_APP_URL` + `/f/` + the form id.
 | Gap | Milestone |
 |---|---|
 | No submission count or unread badge per form | Week 6 |
-| No copy-to-clipboard on the endpoint URL — it is a bare `<code>` the user must select by hand | Week 9 |
+| No copy-to-clipboard on the endpoint URL — it is a bare `<code>` the user must select by hand | ✅ Done in Week 9 |
 | No quota indicator, although the quota is enforced on every submission | Week 8 |
-| No pause/delete per form | Week 9 |
-| Create form has no loading state (server action, no pending UI) | Week 9 |
+| No pause/delete per form | ✅ Delete done in Week 9, pause still open |
+| Create form has no loading state (server action, no pending UI) | ✅ Done in Week 9 |
 
 ---
 
@@ -212,7 +212,7 @@ today.
 
 ---
 
-## 6. S5 · Form settings — **planned, Week 9**
+## 6. S5 · Form settings — **name and delete built, the rest planned**
 
 Needs `PATCH /api/forms/{id}`, which is specified in `docs/api-spec.yaml` but not written.
 
@@ -298,7 +298,8 @@ screens that will need real breakpoint work — plan to collapse rows into stack
 `<form>` elements, so keyboard and submit behaviour work. Three gaps to close in Week 9: the
 dashboard inputs use `placeholder` instead of a `<label>`, spam status is conveyed by a red border
 plus a text pill (the pill carries it, so colour is not the only channel — this one is acceptable),
-and server actions give no `aria-busy` or pending state during submission.
+and server actions give no `aria-busy` or pending state during submission. *Update: the labels and
+the pending state were added in Week 9.*
 
 **Traceability.** S1 → authentication; S2 → form management; S3 → submission capture and review;
 S4 → endpoint provisioning; S5 → spam and access controls; S6 → quota and billing. These map to the

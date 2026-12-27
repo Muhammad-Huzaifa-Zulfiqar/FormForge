@@ -1,21 +1,17 @@
 import { Suspense } from 'react'
+import { refresh } from 'next/cache'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { after, connection } from 'next/server'
+import { ActionForm } from '@/components/action-form'
+import { SubmitButton } from '@/components/submit-button'
+import { FAILED, type Result } from '@/lib/result'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { deliverDue, parseTarget } from '@/lib/webhooks'
-import { SubmitButton } from '../submit-button'
 
-type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }
+type Props = { params: Promise<{ id: string }> }
 
-const ERRORS: Record<string, string> = {
-  address: 'Enter a public address that starts with https://',
-  duplicate: 'This form already sends to that address.',
-  limit: 'A form can have up to 3 webhooks. Remove one first.',
-  alerts: 'The email setting could not be saved. Try again.',
-  save: 'The webhook could not be saved. Try again.',
-}
 const STATUS: Record<string, [label: string, style: string]> = {
   done: ['Delivered', 'bg-green-700'],
   failed: ['Failed', 'bg-red-600'],
@@ -30,59 +26,60 @@ async function signedIn() {
   return { supabase, user }
 }
 
-const pageOf = (formId: string) => `/dashboard/forms/${encodeURIComponent(formId)}/webhooks`
+const problem = (text: string): Result => ({ ok: false, text })
+function done(text: string): Result {
+  refresh()
+  return { ok: true, text }
+}
 
 // In every action below, row-level security limits the user to their own rows.
-// Each ends on the plain page address, which also clears an old error message.
-async function setEmailAlerts(formId: string, on: boolean) {
+async function setEmailAlerts(formId: string, on: boolean): Promise<Result> {
   'use server'
   const { supabase, user } = await signedIn()
   const { error } = await supabase.from('forms').update({ notify_email: on ? user.email : null }).eq('id', formId)
-  redirect(pageOf(formId) + (error ? '?error=alerts' : ''))
+  return error ? problem('The email setting could not be saved. Try again.') : done(`Email alerts are ${on ? 'on' : 'off'}.`)
 }
 
-async function addWebhook(formId: string, formData: FormData) {
+async function addWebhook(formId: string, formData: FormData): Promise<Result> {
   'use server'
   const { supabase } = await signedIn()
-  const page = pageOf(formId)
   const target = parseTarget(formData.get('target_url'))
-  if (!target) redirect(`${page}?error=address`)
+  if (!target) return problem('Enter a public address that starts with https://')
   const { data: same } = await supabase
     .from('webhooks').select('id').eq('form_id', formId).eq('target_url', target).limit(1)
-  if (same?.length) redirect(`${page}?error=duplicate`)
+  if (same?.length) return problem('This form already sends to that address.')
   const { error } = await supabase.from('webhooks').insert({ form_id: formId, target_url: target })
-  if (error) redirect(`${page}?error=${error.code === 'FF409' ? 'limit' : 'save'}`)
-  redirect(page)
+  if (error?.code === 'FF409') return problem('A form can have up to 3 webhooks. Remove one first.')
+  return error ? problem('The webhook could not be saved. Try again.') : done('Webhook added.')
 }
 
-async function removeWebhook(formId: string, id: string) {
+async function removeWebhook(id: string): Promise<Result> {
   'use server'
   const { supabase } = await signedIn()
-  await supabase.from('webhooks').delete().eq('id', id)
-  redirect(pageOf(formId))
+  const { error } = await supabase.from('webhooks').delete().eq('id', id)
+  return error ? FAILED : done('Webhook removed.')
 }
 
-async function sendAgain(formId: string, id: string) {
+async function sendAgain(id: string): Promise<Result> {
   'use server'
   const { supabase } = await signedIn()
   const { data: own } = await supabase.from('webhook_deliveries').select('id').eq('id', id).maybeSingle()
-  if (own) {
-    // Users cannot change deliveries themselves, so the server does it after that check.
-    const db = createAdminClient()
-    await db
-      .from('webhook_deliveries')
-      .update({ status: 'pending', attempts: 0, run_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('status', 'failed')
-    after(() => deliverDue(db))
-  }
-  redirect(pageOf(formId))
+  if (!own) return FAILED
+  // Users cannot change deliveries themselves, so the server does it after that check.
+  const db = createAdminClient()
+  const { error } = await db
+    .from('webhook_deliveries')
+    .update({ status: 'pending', attempts: 0, run_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('status', 'failed')
+  if (error) return FAILED
+  after(() => deliverDue(db))
+  return done('Sending again. Refresh the page in a moment to see the result.')
 }
 
-async function WebhooksContent({ params, searchParams }: Props) {
+async function WebhooksContent({ params }: Props) {
   await connection()
   const { id } = await params
-  const { error: problem } = await searchParams
   const { supabase, user } = await signedIn()
 
   const { data: form } = await supabase.from('forms').select('id, name, notify_email').eq('id', id).maybeSingle()
@@ -112,19 +109,18 @@ async function WebhooksContent({ params, searchParams }: Props) {
   const lastAlert = alerts.data[0]
 
   return (
-    <main className="mx-auto w-full max-w-3xl p-6">
-      <Link href={`/dashboard/forms/${id}`} className="text-sm underline">Back to submissions</Link>
-      <h1 className="mt-3 text-2xl font-semibold">Alerts and webhooks for {form.name}</h1>
-      {problem && <p role="alert" className="mt-3 text-sm text-red-600">{ERRORS[problem] ?? ERRORS.save}</p>}
+    <main className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+      <Link href={`/dashboard/forms/${id}`} className="tap text-sm underline">Back to submissions</Link>
+      <h1 className="mt-3 text-2xl font-semibold break-words">Alerts and webhooks for {form.name}</h1>
 
       <h2 className="mt-6 mb-3 text-lg font-semibold">Email alerts</h2>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded border p-3 text-sm">
         <span className="break-all">
           {alertsOn ? `On. New messages are emailed to ${user.email}.` : 'Off. You are not emailed about new messages.'}
         </span>
-        <form action={setEmailAlerts.bind(null, id, !alertsOn)}>
+        <ActionForm action={setEmailAlerts.bind(null, id, !alertsOn)}>
           <SubmitButton busy="Saving..." className="underline">{alertsOn ? 'Turn off' : 'Turn on'}</SubmitButton>
-        </form>
+        </ActionForm>
       </div>
       {lastAlert?.last_error && (
         <p className="mt-2 text-sm text-gray-500">
@@ -138,19 +134,19 @@ async function WebhooksContent({ params, searchParams }: Props) {
         again up to 4 times over about 45 minutes.
       </p>
 
-      <form action={addWebhook.bind(null, id)} className="mb-2 flex flex-wrap gap-2">
+      <ActionForm action={addWebhook.bind(null, id)} clear className="mb-2 flex flex-wrap gap-2">
         <input name="target_url" type="url" required pattern="https://.*" maxLength={2000}
           aria-label="Webhook address" placeholder="https://example.com/new-message"
-          className="min-w-0 flex-1 rounded border p-2" />
+          className="min-w-0 flex-1 basis-56 rounded border p-2" />
         <SubmitButton busy="Adding..." className="rounded bg-black px-4 py-2 text-white dark:bg-white dark:text-black">Add webhook</SubmitButton>
-      </form>
+      </ActionForm>
 
       <ul className="mt-4 flex flex-col gap-3">
         {hooks.data.map((h) => (
           <li key={h.id} className="rounded border p-3 text-sm">
             <div className="flex items-start justify-between gap-3">
-              <span className="break-all">{h.target_url}</span>
-              <form action={removeWebhook.bind(null, id, h.id)}><SubmitButton busy="Removing..." className="underline">Remove</SubmitButton></form>
+              <span className="min-w-0 break-all">{h.target_url}</span>
+              <ActionForm action={removeWebhook.bind(null, h.id)}><SubmitButton busy="Removing..." className="underline">Remove</SubmitButton></ActionForm>
             </div>
             <details className="mt-2 text-gray-500">
               <summary className="cursor-pointer">Signing secret</summary>
@@ -178,7 +174,7 @@ async function WebhooksContent({ params, searchParams }: Props) {
                 </div>
               )}
               {d.status === 'failed' && (
-                <form action={sendAgain.bind(null, id, d.id)} className="mt-2"><SubmitButton busy="Sending..." className="underline">Send again</SubmitButton></form>
+                <ActionForm action={sendAgain.bind(null, d.id)} className="mt-2"><SubmitButton busy="Sending..." className="underline">Send again</SubmitButton></ActionForm>
               )}
             </li>
           )
@@ -193,7 +189,7 @@ async function WebhooksContent({ params, searchParams }: Props) {
 
 export default function WebhooksPage(props: Props) {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-3xl p-6 text-sm text-gray-500">Loading...</main>}>
+    <Suspense fallback={<main className="mx-auto w-full max-w-3xl p-4 text-sm text-gray-500 sm:p-6">Loading...</main>}>
       <WebhooksContent {...props} />
     </Suspense>
   )
