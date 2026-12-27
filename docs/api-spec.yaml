@@ -223,9 +223,8 @@ paths:
       x-implementation-status: planned
       x-planned-milestone: Week 6
       description: >
-        The dashboard currently queries Supabase directly with a fixed
-        `.limit(100)` instead of calling this endpoint, which is why submission
-        counts cap at 100. Implementing this replaces that.
+        The dashboard queries Supabase directly, 25 messages at a time, instead
+        of calling this endpoint.
       parameters:
         - $ref: '#/components/parameters/FormId'
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -253,19 +252,28 @@ paths:
     get:
       tags: [Forms]
       summary: Download submissions as CSV
-      x-implementation-status: planned
-      x-planned-milestone: Week 8
+      x-implementation-status: implemented
+      description: >
+        Newest first, up to 10,000 messages. Uses the same filters as the
+        dashboard (docs/search-and-export.md). Forms of other users answer 404.
       parameters:
         - $ref: '#/components/parameters/FormId'
+        - { name: view, in: query, schema: { type: string, enum: [inbox, spam, all], default: inbox } }
+        - { name: q, in: query, description: Up to 5 words that must all appear, schema: { type: string, maxLength: 100 } }
+        - { name: from, in: query, description: First day in Pakistan time, schema: { type: string, format: date } }
+        - { name: to, in: query, description: Last day in Pakistan time, schema: { type: string, format: date } }
+        - { name: ids, in: query, description: Up to 25 submission ids separated by commas. Replaces the other filters, schema: { type: string } }
       responses:
         '200':
           description: CSV file
           content:
             text/csv:
               schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413':
+          description: More than 10,000 messages match
 
   /api/forms/{id}/webhooks:
     post:

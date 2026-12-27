@@ -146,7 +146,8 @@ one list, distinguished by a red border and a pill.
    caps at 100. Fix is a server-side `count`; `idx_submissions_quota` and `idx_submissions_spam` in
    `sql/week4.sql` are the indexes it needs.
 2. **No pagination, filtering or per-row action.** Spam cannot be tabbed away, and nothing can be
-   deleted or exported. Weeks 6 and 9. (Moving a message in or out of spam has since been added.)
+   deleted or exported. Weeks 6 and 9. (Both defects have since been fixed, see
+   `docs/search-and-export.md`.)
 
 **Target state for Week 9** — tabs and per-row actions:
 
