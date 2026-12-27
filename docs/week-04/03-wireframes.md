@@ -22,6 +22,7 @@ three the remaining milestones need, so the gap between current and target UI is
 | S4 | Install snippet | `/dashboard/forms/[id]/install` | ⬜ Planned | Week 6 — vertical slice |
 | S5 | Form settings | `/dashboard/forms/[id]/settings` | ⬜ Planned | Week 9 — `PATCH /api/forms/{id}` |
 | S6 | Usage & upgrade | `/dashboard/billing` | ⬜ Planned | Week 8 — Stripe checkout |
+| S7 | Admin portal | `/admin` | ✅ Built | Added in Week 9, see `docs/admin-portal.md` |
 
 ```mermaid
 flowchart LR
