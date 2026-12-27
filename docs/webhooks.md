@@ -28,7 +28,7 @@ Files are listed but not included. Download them from the dashboard.
 | `X-FormForge-Timestamp` | When it was sent, in seconds |
 | `X-FormForge-Signature` | `sha256=` and an HMAC-SHA256 of `timestamp.body`, made with the signing secret |
 
-Messages marked as spam are not sent.
+Messages marked as spam are not sent, unless you move them back with **Not spam** (see [spam.md](spam.md)).
 
 ## Checking the signature
 

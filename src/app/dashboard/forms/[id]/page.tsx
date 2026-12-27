@@ -1,8 +1,13 @@
 import { Suspense } from 'react'
+import { refresh } from 'next/cache'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { connection } from 'next/server'
+import { after, connection } from 'next/server'
+import { SPAM_THRESHOLD } from '@/lib/spam-score'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
+import { deliverDue } from '@/lib/webhooks'
+import { SubmitButton } from './submit-button'
 
 function show(value: unknown): string {
   if (value === null || value === undefined) return ''
@@ -11,6 +16,29 @@ function show(value: unknown): string {
 
 function size(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function why(score: number | null, reasons: string[]): string {
+  if (score === null || score < SPAM_THRESHOLD) return 'You marked this as spam.'
+  return `Spam score ${score} of 100: ${reasons.join('. ')}.`
+}
+
+async function setSpam(id: string, spam: boolean) {
+  'use server'
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
+  // Row-level security finds the message only if the user owns its form. Users cannot
+  // change messages themselves, so the server does it after that check.
+  const { data: own } = await supabase.from('submissions').select('id').eq('id', id).maybeSingle()
+  if (own) {
+    const db = createAdminClient()
+    const { error } = await db.from('submissions').update({ is_spam: spam }).eq('id', id)
+    if (error) throw new Error(`Could not move the message: ${error.message}`)
+    // The database queued the webhooks this message missed (sql/spam-scoring.sql).
+    if (!spam) after(() => deliverDue(db))
+  }
+  refresh()
 }
 
 async function SubmissionsContent({ params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +59,7 @@ async function SubmissionsContent({ params }: { params: Promise<{ id: string }> 
 
   const { data: rows, error } = await supabase
     .from('submissions')
-    .select('id, data, is_spam, created_at, files(id, filename, size_bytes)')
+    .select('id, data, is_spam, spam_score, spam_reasons, created_at, files(id, filename, size_bytes)')
     .eq('form_id', id)
     .order('created_at', { ascending: false })
     .limit(100)
@@ -82,6 +110,12 @@ async function SubmissionsContent({ params }: { params: Promise<{ id: string }> 
                   ))}
                 </ul>
               )}
+              <div className="mt-3 flex items-end justify-between gap-3 text-xs text-gray-500">
+                <span>{r.is_spam && why(r.spam_score, r.spam_reasons)}</span>
+                <form action={setSpam.bind(null, r.id, !r.is_spam)} className="shrink-0">
+                  <SubmitButton busy="Moving..." className="underline">{r.is_spam ? 'Not spam' : 'Mark as spam'}</SubmitButton>
+                </form>
+              </div>
             </li>
           )
         })}

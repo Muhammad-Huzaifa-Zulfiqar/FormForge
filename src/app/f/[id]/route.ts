@@ -5,6 +5,7 @@ import { sendDueAlerts } from '@/lib/email-alerts'
 import { UPLOAD_BUCKET, readUploads, type Upload } from '@/lib/files'
 import { hostnameOf, safeRedirect } from '@/lib/redirect'
 import { HONEYPOT_FIELD, isHoneypotTripped, hashIp, verifyRecaptcha } from '@/lib/spam'
+import { SPAM_THRESHOLD, TRAP_REASON, scoreMessage } from '@/lib/spam-score'
 import { deliverDue } from '@/lib/webhooks'
 
 const CORS = {
@@ -89,7 +90,9 @@ export async function POST(
 
   // 4. Honeypot: save as spam, but reply "ok" so bots don't adapt
   if (isHoneypotTripped(body)) {
-    await db.from('submissions').insert({ form_id: id, data, is_spam: true, ip_hash: ipHash })
+    await db.from('submissions').insert({
+      form_id: id, data, is_spam: true, ip_hash: ipHash, spam_score: 100, spam_reasons: [TRAP_REASON],
+    })
     return json({ ok: true })
   }
 
@@ -108,21 +111,29 @@ export async function POST(
     return json({ error: 'reCAPTCHA failed' }, 400)
   }
 
-  // 7. Check attached files and store them. Spam never gets this far.
+  // 7. Check attached files and store them. Trapped bots never get this far.
   const read = await readUploads(attached)
   if ('error' in read) return json({ error: read.error }, read.status)
   const submissionId = randomUUID()
   const files = await store(db, `${id}/${submissionId}`, read.uploads)
   if (!files) return json({ error: 'Could not save the files' }, 500)
 
-  // 8. Check the monthly quota and save, as one step in the database, so
-  // parallel submissions cannot all slip past the limit (sql/file-uploads.sql)
+  // 8. Score the message. Likely spam is kept, with its files, because the owner
+  // can move it back. The sender gets the same answer either way.
+  const { score, reasons } = scoreMessage(data, req.headers.get('user-agent'))
+  const isSpam = score >= SPAM_THRESHOLD
+
+  // 9. Check the monthly quota and save, as one step in the database, so
+  // parallel submissions cannot all slip past the limit (sql/spam-scoring.sql)
   const { data: saved, error } = await db.rpc('save_submission', {
     p_form_id: id,
     p_data: data,
     p_ip_hash: ipHash,
     p_submission_id: submissionId,
     p_files: files,
+    p_is_spam: isSpam,
+    p_spam_score: score,
+    p_spam_reasons: reasons,
   })
   // Remove the files only when the database said no. With a lost connection (no
   // error code) the message may have been saved, and it would lose its files.
@@ -135,10 +146,10 @@ export async function POST(
   if (!saved) return json({ error: 'Monthly quota reached' }, 402)
 
   // The database queued any webhooks and email alerts with the message. Send them
-  // once the visitor has an answer.
-  after(() => Promise.all([deliverDue(db), sendDueAlerts(db)]))
+  // once the visitor has an answer. Spam queues nothing.
+  if (!isSpam) after(() => Promise.all([deliverDue(db), sendDueAlerts(db)]))
 
-  // 9. Redirect back to the site if requested, else JSON
+  // 10. Redirect back to the site if requested, else JSON
   const redirectTo = safeRedirect(body._redirect, form.allowed_domain, source)
   if (redirectTo) return NextResponse.redirect(redirectTo, 303)
   return json({ ok: true })

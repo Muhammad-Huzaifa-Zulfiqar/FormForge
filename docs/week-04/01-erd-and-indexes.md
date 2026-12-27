@@ -53,6 +53,8 @@ erDiagram
         uuid form_id FK
         jsonb data
         boolean is_spam
+        smallint spam_score "0 to 100, added by sql/spam-scoring.sql"
+        text_array spam_reasons
         text ip_hash "salted SHA-256"
         timestamptz created_at
     }
