@@ -101,22 +101,21 @@ export async function POST(
     .eq('form_id', id)
     .eq('ip_hash', ipHash)
     .gte('created_at', since)
-  const tooMany = (recent ?? 0) >= 5
+  const trapped = isHoneypotTripped(body)
+  if ((recent ?? 0) >= 5) return trapped ? json({ ok: true }) : json({ error: 'Too many submissions' }, 429)
 
-  // 5. Honeypot: save as spam, but reply "ok" so bots don't adapt
-  if (isHoneypotTripped(body)) {
-    if (tooMany) return json({ ok: true })
+  // 5. reCAPTCHA (only if the owner turned it on). It comes before the honeypot,
+  // or a bot could skip it by filling in the hidden field.
+  if (form.recaptcha_on && !(await verifyRecaptcha(body['g-recaptcha-response']))) {
+    return json({ error: 'reCAPTCHA failed' }, 400)
+  }
+
+  // 6. Honeypot: save as spam, but reply "ok" so bots don't adapt
+  if (trapped) {
     await db.from('submissions').insert({
       form_id: id, data, is_spam: true, ip_hash: ipHash, spam_score: 100, spam_reasons: [TRAP_REASON],
     })
     return json({ ok: true })
-  }
-
-  if (tooMany) return json({ error: 'Too many submissions' }, 429)
-
-  // 6. reCAPTCHA (only if the owner turned it on)
-  if (form.recaptcha_on && !(await verifyRecaptcha(body['g-recaptcha-response']))) {
-    return json({ error: 'reCAPTCHA failed' }, 400)
   }
 
   // 7. Check attached files and store them. Trapped bots never get this far.

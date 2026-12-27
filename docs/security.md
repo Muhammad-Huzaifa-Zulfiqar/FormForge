@@ -53,6 +53,8 @@ They are set in `next.config.ts`.
 
 - **Trapped bots had no limit.** Messages caught by the hidden field were saved without the 5-a-minute limit, so a
   bot could fill the database. Now the limit counts for them too, and the bot still sees a normal answer.
+- **A filled-in hidden field skipped reCAPTCHA** (found by CodeQL). On a form with reCAPTCHA, a bot could still store
+  messages, though only as spam. Now reCAPTCHA is checked first.
 - **Messages had no length limit** below the 4.5 MB of the host. Now it is 100,000 characters.
 - **`/api/forms` showed database errors** to the caller. Now they only go to the server log.
 - **reCAPTCHA had no time limit**, and an outage at Google caused an unexplained error. Now it waits 5 seconds and refuses.

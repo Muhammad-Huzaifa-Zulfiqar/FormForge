@@ -126,8 +126,9 @@ describe('POST /f/{id}', () => {
   })
   it('asks for a reCAPTCHA when the owner turned it on', async () => {
     state.form!.recaptcha_on = true
-    expect((await send('x=1')).status).toBe(400)
-    expect(state.saved).toEqual([])
+    // Filling in the hidden field is no way around it.
+    for (const body of ['x=1', 'x=1&_gotcha=bot']) expect((await send(body)).status).toBe(400)
+    expect([state.saved, state.spam]).toEqual([[], []])
   })
   it('refuses JSON that is not an object', async () => {
     const json = { 'content-type': 'application/json' }
