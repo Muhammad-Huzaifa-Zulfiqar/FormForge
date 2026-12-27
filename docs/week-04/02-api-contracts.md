@@ -124,10 +124,10 @@ than the next:
 1. Resolve form by UUID → `404` if unknown.
 2. If `allowed_domain` is set, compare the hostname of `Origin` (falling back to `Referer`) → `403`.
 3. Parse body by content type → `400` if unparseable.
-4. Hash the client IP; strip reserved fields.
-5. Honeypot check → store as spam, return `200`.
-6. Rate limit: > 5/min for this IP and form → `429`.
-7. reCAPTCHA, only if enabled → `400`.
+4. Hash the client IP; strip reserved fields; more than 100,000 characters → `413`.
+5. Rate limit: > 5/min for this IP and form → `429`, or `200` without storing when the honeypot is filled in.
+6. reCAPTCHA, only if enabled → `400`.
+7. Honeypot check → store as spam, return `200`.
 8. Score the message; 50 or more points means spam (`docs/spam.md`). The answer does not change.
 9. Monthly quota across all the owner's forms, not checked for spam → `402`.
 10. Insert → `500` on failure.
@@ -142,6 +142,7 @@ than the next:
 | `400` | `{ "error": "Invalid body" \| "reCAPTCHA failed" }` | Unparseable body, or failed captcha |
 | `403` | `{ "error": "Domain not allowed" }` | Origin hostname ≠ `allowed_domain` |
 | `404` | `{ "error": "Form not found" }` | Unknown UUID |
+| `413` | `{ "error": "The message is too long" }` | More than 100,000 characters, or too many or too large files |
 | `429` | `{ "error": "Too many submissions" }` | > 5/min per IP per form |
 | `402` | `{ "error": "Monthly quota reached" }` | Plan quota exhausted — **missing from spec** |
 | `500` | `{ "error": "Could not save submission" }` | Insert failed |

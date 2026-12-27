@@ -1,5 +1,6 @@
 'use server'
 import { redirect } from 'next/navigation'
+import { PASSWORD_MIN } from '@/lib/password'
 import { createClient } from '@/lib/supabase/server'
 
 export type ResetState = { error: string; linkUsed: boolean }
@@ -14,7 +15,7 @@ const MESSAGES: Record<string, string> = {
 export async function setPassword(before: ResetState, formData: FormData): Promise<ResetState> {
   const text = (name: string) => String(formData.get(name) ?? '')
   const password = text('password')
-  if (password.length < 6) return { ...before, error: 'Use at least 6 characters.' }
+  if (password.length < PASSWORD_MIN) return { ...before, error: `Use at least ${PASSWORD_MIN} characters.` }
   if (password !== text('repeat')) return { ...before, error: 'The two passwords are not the same.' }
 
   const supabase = await createClient()

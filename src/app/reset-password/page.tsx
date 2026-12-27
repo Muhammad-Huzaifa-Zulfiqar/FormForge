@@ -1,11 +1,13 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { ResetForm } from './reset-form'
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
 
 async function Content({ searchParams }: Props) {
+  await connection()
   const { code, token_hash } = await searchParams
   const text = (v: unknown) => (typeof v === 'string' ? v : '')
   if (!code && !token_hash) {

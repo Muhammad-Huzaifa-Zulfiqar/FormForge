@@ -1,14 +1,11 @@
 import { Suspense } from 'react'
-import { refresh } from 'next/cache'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { after, connection } from 'next/server'
+import { connection } from 'next/server'
 import { ActionForm } from '@/components/action-form'
 import { SubmitButton } from '@/components/submit-button'
-import { FAILED, type Result } from '@/lib/result'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
-import { deliverDue, parseTarget } from '@/lib/webhooks'
+import { addWebhook, removeWebhook, sendAgain, setEmailAlerts } from './actions'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -19,68 +16,12 @@ const STATUS: Record<string, [label: string, style: string]> = {
   running: ['Sending', 'bg-gray-600'],
 }
 
-async function signedIn() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
-  return { supabase, user }
-}
-
-const problem = (text: string): Result => ({ ok: false, text })
-function done(text: string): Result {
-  refresh()
-  return { ok: true, text }
-}
-
-// In every action below, row-level security limits the user to their own rows.
-async function setEmailAlerts(formId: string, on: boolean): Promise<Result> {
-  'use server'
-  const { supabase, user } = await signedIn()
-  const { error } = await supabase.from('forms').update({ notify_email: on ? user.email : null }).eq('id', formId)
-  return error ? problem('The email setting could not be saved. Try again.') : done(`Email alerts are ${on ? 'on' : 'off'}.`)
-}
-
-async function addWebhook(formId: string, formData: FormData): Promise<Result> {
-  'use server'
-  const { supabase } = await signedIn()
-  const target = parseTarget(formData.get('target_url'))
-  if (!target) return problem('Enter a public address that starts with https://')
-  const { data: same } = await supabase
-    .from('webhooks').select('id').eq('form_id', formId).eq('target_url', target).limit(1)
-  if (same?.length) return problem('This form already sends to that address.')
-  const { error } = await supabase.from('webhooks').insert({ form_id: formId, target_url: target })
-  if (error?.code === 'FF409') return problem('A form can have up to 3 webhooks. Remove one first.')
-  return error ? problem('The webhook could not be saved. Try again.') : done('Webhook added.')
-}
-
-async function removeWebhook(id: string): Promise<Result> {
-  'use server'
-  const { supabase } = await signedIn()
-  const { error } = await supabase.from('webhooks').delete().eq('id', id)
-  return error ? FAILED : done('Webhook removed.')
-}
-
-async function sendAgain(id: string): Promise<Result> {
-  'use server'
-  const { supabase } = await signedIn()
-  const { data: own } = await supabase.from('webhook_deliveries').select('id').eq('id', id).maybeSingle()
-  if (!own) return FAILED
-  // Users cannot change deliveries themselves, so the server does it after that check.
-  const db = createAdminClient()
-  const { error } = await db
-    .from('webhook_deliveries')
-    .update({ status: 'pending', attempts: 0, run_at: new Date().toISOString() })
-    .eq('id', id)
-    .eq('status', 'failed')
-  if (error) return FAILED
-  after(() => deliverDue(db))
-  return done('Sending again. Refresh the page in a moment to see the result.')
-}
-
 async function WebhooksContent({ params }: Props) {
   await connection()
   const { id } = await params
-  const { supabase, user } = await signedIn()
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) redirect('/login')
 
   const { data: form } = await supabase.from('forms').select('id, name, notify_email').eq('id', id).maybeSingle()
   if (!form) notFound()

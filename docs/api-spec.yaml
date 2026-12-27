@@ -27,8 +27,8 @@ paths:
 
 
         Checks run in this order, cheapest filter first — form exists (404),
-        domain allow-list (403), body parse (400), honeypot, per-IP rate limit
-        (429), reCAPTCHA if enabled (400), suspended account (403), monthly
+        domain allow-list (403), body parse (400), length (413), per-IP rate limit
+        (429), reCAPTCHA if enabled (400), honeypot, suspended account (403), monthly
         quota (402), insert (500).
 
 
@@ -76,7 +76,8 @@ paths:
             Also returned when the `_gotcha` honeypot is filled in or the message
             scores 50 or more spam points (docs/spam.md). That is deliberate: the submission is stored with `is_spam = true` and the
             caller is told it succeeded, so a bot cannot detect the filter and
-            adapt to it. Do not "fix" this to return 4xx.
+            adapt to it. After 5 submissions in a minute, honeypot hits get the same
+            answer but are no longer stored. Do not "fix" this to return 4xx.
           content:
             application/json:
               schema:
@@ -90,7 +91,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '413':
-          description: More than 5 files, or more than 4 MB in total
+          description: Text of more than 100,000 characters, more than 5 files, or more than 4 MB in total
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '507':
           description: The form owner has no file storage left

@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { PASSWORD_MIN } from '@/lib/password'
 import { createClient } from '@/lib/supabase/client'
 
 export default function LoginPage() {
@@ -39,8 +40,8 @@ export default function LoginPage() {
           <input className="rounded border p-2" type="email" required autoComplete="email"
             value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">Password (min 6 chars)
-          <input className="rounded border p-2" type="password" required minLength={6}
+        <label className="flex flex-col gap-1 text-sm">{mode === 'login' ? 'Password' : `Password (min ${PASSWORD_MIN} chars)`}
+          <input className="rounded border p-2" type="password" required minLength={mode === 'login' ? undefined : PASSWORD_MIN}
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>

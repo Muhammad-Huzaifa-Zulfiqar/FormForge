@@ -114,6 +114,22 @@ describe('POST /f/{id}', () => {
     state.form = null
     expect((await send('x=1')).status).toBe(404)
   })
+  it('stops saving trapped bots that keep sending, without telling them', async () => {
+    state.recent = 5
+    expect((await send('x=1&_gotcha=bot')).status).toBe(200)
+    expect(state.spam).toEqual([])
+  })
+  it('refuses a message that is far too long, trapped or not', async () => {
+    for (const extra of ['', '&_gotcha=bot']) expect((await send(`x=${'a'.repeat(100_001)}${extra}`)).status).toBe(413)
+    expect((await send(`x=${'a'.repeat(50_000)}`)).status).toBe(200)
+    expect([state.spam.length, state.saved.length]).toEqual([0, 1])
+  })
+  it('asks for a reCAPTCHA when the owner turned it on', async () => {
+    state.form!.recaptcha_on = true
+    // Filling in the hidden field is no way around it.
+    for (const body of ['x=1', 'x=1&_gotcha=bot']) expect((await send(body)).status).toBe(400)
+    expect([state.saved, state.spam]).toEqual([[], []])
+  })
   it('refuses JSON that is not an object', async () => {
     const json = { 'content-type': 'application/json' }
     for (const body of ['[1]', 'null', '"text"', '{broken']) expect((await send(body, json)).status).toBe(400)

@@ -22,12 +22,13 @@ export async function verifyRecaptcha(token: unknown): Promise<boolean> {
   if (typeof token !== 'string' || !token) return false
   const res = await fetch('https://www.google.com/recaptcha/api/siteverify', {
     method: 'POST',
+    signal: AbortSignal.timeout(5000),
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       secret: process.env.RECAPTCHA_SECRET_KEY ?? '',
       response: token,
     }),
-  })
-  const json = await res.json()
-  return json.success === true
+  }).catch(() => null) // Google did not answer, so the visitor is not confirmed.
+  const json = await res?.json().catch(() => null)
+  return json?.success === true
 }
