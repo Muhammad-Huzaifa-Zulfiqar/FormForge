@@ -296,7 +296,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: The form already has 3 webhooks
+          description: The form already has 3 webhooks, or already has this address
 
   /api/webhooks/{id}:
     delete:
