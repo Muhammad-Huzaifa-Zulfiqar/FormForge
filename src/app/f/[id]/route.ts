@@ -16,6 +16,8 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, { status, headers: CORS })
 
+const MAX_TEXT = 100_000 // characters
+
 type Db = ReturnType<typeof createAdminClient>
 type StoredFile = { storage_path: string; size_bytes: number; field: string; filename: string; mime: string }
 
@@ -88,15 +90,10 @@ export async function POST(
   const data = { ...body }
   for (const k of [HONEYPOT_FIELD, 'g-recaptcha-response', '_redirect']) delete data[k]
 
-  // 4. Honeypot: save as spam, but reply "ok" so bots don't adapt
-  if (isHoneypotTripped(body)) {
-    await db.from('submissions').insert({
-      form_id: id, data, is_spam: true, ip_hash: ipHash, spam_score: 100, spam_reasons: [TRAP_REASON],
-    })
-    return json({ ok: true })
-  }
+  // One message is a few kilobytes. Without a limit, spam could fill the database.
+  if (JSON.stringify(data).length > MAX_TEXT) return json({ error: 'The message is too long' }, 413)
 
-  // 5. Rate limit: max 5 per minute per IP per form
+  // 4. Rate limit: max 5 per minute per IP per form
   const since = new Date(Date.now() - 60_000).toISOString()
   const { count: recent } = await db
     .from('submissions')
@@ -104,7 +101,18 @@ export async function POST(
     .eq('form_id', id)
     .eq('ip_hash', ipHash)
     .gte('created_at', since)
-  if ((recent ?? 0) >= 5) return json({ error: 'Too many submissions' }, 429)
+  const tooMany = (recent ?? 0) >= 5
+
+  // 5. Honeypot: save as spam, but reply "ok" so bots don't adapt
+  if (isHoneypotTripped(body)) {
+    if (tooMany) return json({ ok: true })
+    await db.from('submissions').insert({
+      form_id: id, data, is_spam: true, ip_hash: ipHash, spam_score: 100, spam_reasons: [TRAP_REASON],
+    })
+    return json({ ok: true })
+  }
+
+  if (tooMany) return json({ error: 'Too many submissions' }, 429)
 
   // 6. reCAPTCHA (only if the owner turned it on)
   if (form.recaptcha_on && !(await verifyRecaptcha(body['g-recaptcha-response']))) {

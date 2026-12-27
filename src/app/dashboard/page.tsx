@@ -1,37 +1,13 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { refresh } from 'next/cache'
 import { connection } from 'next/server'
 import { ActionForm } from '@/components/action-form'
 import { CopyButton } from '@/components/copy-button'
 import { SubmitButton } from '@/components/submit-button'
-import { NAME_MAX, parseName } from '@/lib/forms'
-import { FAILED, type Result } from '@/lib/result'
+import { NAME_MAX } from '@/lib/forms'
 import { createClient } from '@/lib/supabase/server'
-
-async function createForm(formData: FormData): Promise<Result> {
-  'use server'
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login')
-  const name = parseName(formData.get('name'))
-  if (!name) return { ok: false, text: `Enter a name of up to ${NAME_MAX} characters.` }
-  const { error } = await supabase.from('forms').insert({ owner_id: user.id, name, notify_email: user.email })
-  if (error) {
-    console.error('Could not create a form:', error.message)
-    return FAILED
-  }
-  refresh()
-  return { ok: true, text: `${name} was created.` }
-}
-
-async function signOut() {
-  'use server'
-  const supabase = await createClient()
-  await supabase.auth.signOut()
-  redirect('/login')
-}
+import { createForm, signOut } from './actions'
 
 async function DashboardContent() {
   await connection()

@@ -31,7 +31,7 @@ it('uses the link, changes the password and signs out other devices', async () =
   expect(state.log[0]).toEqual(['otp', { type: 'recovery', token_hash: 't' }])
 })
 it('checks the password before using up the link', async () => {
-  expect((await send({ code: 'c', password: '123', repeat: '123' })).error).toContain('6 characters')
+  expect((await send({ code: 'c', password: '1234567', repeat: '1234567' })).error).toContain('8 characters')
   expect((await send({ code: 'c', repeat: 'other-one' })).error).toContain('not the same')
   expect(state.log).toEqual([])
 })

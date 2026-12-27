@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server'
 import { NAME_MAX, parseName } from '@/lib/forms'
 import { createClient } from '@/lib/supabase/server'
 
+// Database messages can describe the tables, so they only go to the server log.
+function failed(what: string, message: string) {
+  console.error(`Could not ${what}:`, message)
+  return NextResponse.json({ error: `Could not ${what}` }, { status: 500 })
+}
+
 export async function GET() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -12,7 +18,7 @@ export async function GET() {
     .from('forms')
     .select('*')
     .order('created_at', { ascending: false })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return failed('list forms', error.message)
   return NextResponse.json(data)
 }
 
@@ -38,6 +44,6 @@ export async function POST(req: Request) {
     .insert({ owner_id: user.id, name, notify_email: notify_email === null ? null : user.email })
     .select()
     .single()
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) return failed('create a form', error.message)
   return NextResponse.json(data, { status: 201 })
 }
