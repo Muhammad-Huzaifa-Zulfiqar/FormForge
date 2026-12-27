@@ -14,6 +14,7 @@ tags:
   - name: Forms
   - name: Webhooks
   - name: Billing
+  - name: Health
 
 paths:
   /f/{id}:
@@ -328,6 +329,28 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Check that the website and the database work
+      x-implementation-status: implemented
+      description: >
+        Public, for uptime monitors. Asks the database a small question on every
+        call and gives up after 3 seconds. The answer never contains keys, data or
+        the reason of a problem; the reason goes to the server log.
+      security: []
+      responses:
+        '200':
+          description: Both work
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: The website works, but the database does not
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
   /api/cron/webhooks:
     post:
       tags: [Webhooks]
@@ -402,6 +425,13 @@ components:
       required: true
       schema: { type: string, format: uuid }
   schemas:
+    Health:
+      type: object
+      required: [status, website, database]
+      properties:
+        status: { type: string, enum: [ok, error] }
+        website: { type: string, enum: [ok] }
+        database: { type: string, enum: [ok, error] }
     Form:
       type: object
       properties:
