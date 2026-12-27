@@ -160,7 +160,8 @@ paths:
       x-implementation-status: implemented
       description: >
         `name` is the only required field. `notify_email` defaults to the
-        signed-in user's address. Note that `name` is currently checked for
+        signed-in user's address, which is also the only address allowed
+        (400 otherwise); send null to turn email alerts off. Note that `name` is currently checked for
         presence and type but not for length.
       requestBody:
         required: true
@@ -325,6 +326,18 @@ paths:
       responses:
         '202': { description: Started }
 
+  /api/cron/email-alerts:
+    post:
+      tags: [Submissions]
+      summary: Send email alerts that are due
+      x-implementation-status: implemented
+      description: >
+        Called by the Supabase scheduler when a retry is waiting. Open on
+        purpose: it can only send alerts that are already due, once each.
+      security: []
+      responses:
+        '202': { description: Started }
+
   /api/billing/checkout:
     post:
       tags: [Billing]
@@ -415,7 +428,7 @@ components:
         name:
           type: string
           description: Required on create. Not currently length-limited.
-        notify_email: { type: string, format: email }
+        notify_email: { type: string, format: email, nullable: true }
         recaptcha_on: { type: boolean }
         allowed_domain:
           type: string

@@ -46,7 +46,7 @@ async function SubmissionsContent({ params }: { params: Promise<{ id: string }> 
       <h1 className="mt-3 text-2xl font-semibold">{form.name}</h1>
       <p className="mb-6 text-sm text-gray-500">
         {list.length} submission{list.length === 1 ? '' : 's'}, {spamCount} flagged as spam.{' '}
-        <Link href={`/dashboard/forms/${id}/webhooks`} className="underline">Webhooks</Link>
+        <Link href={`/dashboard/forms/${id}/webhooks`} className="underline">Alerts and webhooks</Link>
       </p>
 
       <ul className="flex flex-col gap-3">

@@ -27,6 +27,7 @@ erDiagram
     SUBMISSIONS ||--o{ FILES : "attaches"
     WEBHOOKS   ||--o{ WEBHOOK_LOGS : "records"
     WEBHOOKS   ||--o{ WEBHOOK_DELIVERIES : "queues"
+    SUBMISSIONS ||--o| EMAIL_ALERTS : "alerts by"
     SUBMISSIONS ||--o{ WEBHOOK_DELIVERIES : "is sent by"
     WEBHOOK_DELIVERIES ||--o{ WEBHOOK_LOGS : "is tried in"
 
@@ -79,6 +80,17 @@ erDiagram
         uuid id PK "table added by sql/webhooks.sql"
         uuid webhook_id FK
         uuid submission_id FK
+        text status "pending, running, done, failed"
+        int attempts
+        timestamptz run_at
+        timestamptz locked_at
+        text last_error
+        timestamptz created_at
+    }
+
+    EMAIL_ALERTS {
+        uuid id PK "table added by sql/email-alerts.sql"
+        uuid submission_id FK "unique"
         text status "pending, running, done, failed"
         int attempts
         timestamptz run_at
