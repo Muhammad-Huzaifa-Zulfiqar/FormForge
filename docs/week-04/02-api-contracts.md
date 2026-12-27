@@ -128,9 +128,10 @@ than the next:
 5. Honeypot check → store as spam, return `200`.
 6. Rate limit: > 5/min for this IP and form → `429`.
 7. reCAPTCHA, only if enabled → `400`.
-8. Monthly quota across all the owner's forms → `402`.
-9. Insert → `500` on failure.
-10. `303` to `_redirect`, else `200 { ok: true }`.
+8. Score the message; 50 or more points means spam (`docs/spam.md`). The answer does not change.
+9. Monthly quota across all the owner's forms, not checked for spam → `402`.
+10. Insert → `500` on failure.
+11. `303` to `_redirect`, else `200 { ok: true }`.
 
 ### 4.3 Responses
 

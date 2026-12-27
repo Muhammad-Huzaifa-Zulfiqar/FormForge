@@ -5,7 +5,7 @@ import { after, connection } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { deliverDue, parseTarget } from '@/lib/webhooks'
-import { SubmitButton } from './submit-button'
+import { SubmitButton } from '../submit-button'
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }
 

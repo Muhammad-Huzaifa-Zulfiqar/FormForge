@@ -72,8 +72,8 @@ paths:
             Submission saved.
 
 
-            Also returned when the `_gotcha` honeypot is filled in. That is
-            deliberate: the submission is stored with `is_spam = true` and the
+            Also returned when the `_gotcha` honeypot is filled in or the message
+            scores 50 or more spam points (docs/spam.md). That is deliberate: the submission is stored with `is_spam = true` and the
             caller is told it succeeded, so a bot cannot detect the filter and
             adapt to it. Do not "fix" this to return 4xx.
           content:
@@ -444,6 +444,8 @@ components:
         form_id: { type: string, format: uuid }
         data: { type: object, additionalProperties: true }
         is_spam: { type: boolean }
+        spam_score: { type: integer, minimum: 0, maximum: 100, nullable: true, description: Empty when saved before scoring existed }
+        spam_reasons: { type: array, items: { type: string } }
         created_at: { type: string, format: date-time }
     Webhook:
       type: object

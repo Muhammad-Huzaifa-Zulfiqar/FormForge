@@ -87,9 +87,18 @@ describe('POST /f/{id}', () => {
   })
   it('stores honeypot hits as spam but still answers ok', async () => {
     expect((await send('x=1&_gotcha=bot')).status).toBe(200)
-    expect(state.spam[0]).toMatchObject({ is_spam: true, data: { x: '1' } })
+    expect(state.spam[0]).toMatchObject({ is_spam: true, data: { x: '1' }, spam_score: 100, spam_reasons: ['The hidden trap field was filled in'] })
     expect(state.saved).toHaveLength(0)
     expect(state.after).toHaveLength(0)
+  })
+  it('saves likely spam with its reasons, sends nothing and tells the sender nothing', async () => {
+    const ok = await send('message=hello')
+    const spam = await send('message=casino+payday+loan')
+    expect([spam.status, await spam.json()]).toEqual([ok.status, await ok.json()])
+    expect(state.saved.map((s) => s.p_is_spam)).toEqual([false, true])
+    expect(state.saved[1].p_spam_score).toBeGreaterThanOrEqual(50)
+    expect(state.saved[1].p_spam_reasons).toContain('Common spam phrases: casino, payday loan')
+    expect(state.after).toHaveLength(1) // only the normal message
   })
   it('reports unknown forms, rate limit, quota and database errors', async () => {
     state.recent = 5
@@ -144,7 +153,10 @@ describe('POST /f/{id} with files', () => {
     expect((await sendFiles(Array.from({ length: 6 }, (_, i) => ['f', PDF, `${i}.pdf`]))).status).toBe(413)
     expect([state.saved.length, state.bucket.size]).toEqual([0, 0])
   })
-  it('does not keep files from spam', async () => {
+  it('keeps files of likely spam, which can be moved back, but not of trapped bots', async () => {
+    expect((await sendFiles([['cv', PDF, 'a.pdf']], { m: 'casino, payday loan' })).status).toBe(200)
+    expect([state.saved[0].p_is_spam, state.bucket.size]).toEqual([true, 1])
+    state.bucket.clear()
     expect((await sendFiles([['cv', PDF, 'a.pdf']], { _gotcha: 'bot' })).status).toBe(200)
     expect([state.spam.length, state.bucket.size]).toEqual([1, 0])
   })
